@@ -2,6 +2,10 @@
 
 A live sports streaming app built for big screens—featuring multiview playback, automatic source failover, match highlights, and an integrated Fantasy Premier League (FPL) mini-league tracker.
 
+<p align="center">
+<img width="1208" height="1208" alt="IMG_0795" 
+src="https://github.com/user-attachments/assets/d764ea1e-aa04-495e-b237-2393bd237883" alt=“LutayStreamsLOGO” size=“33%” />
+
 ---
 
 ## Preview
