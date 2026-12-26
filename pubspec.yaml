@@ -41,10 +41,10 @@ dependencies:
   crypto: ^3.0.8
   pointycastle: ^3.9.1
   wakelock_plus: ^1.8.2
-# 2.12.4+ uses Swift 6.2's `isolation:` continuation parameter, which fails
-# to compile on the Intel macOS runners' Xcode. 2.12.3 builds on both runners.
+# 2.12.x uses Swift 6.2's `isolation:` continuation parameter, which fails
+# to compile on the Intel macOS runners' Xcode. 2.11.1 builds on both runners.
 dependency_overrides:
-  video_player_avfoundation: 2.12.3
+  video_player_avfoundation: 2.11.1
 
 dev_dependencies:
   flutter_test:
