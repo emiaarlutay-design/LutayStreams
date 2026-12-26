@@ -20,95 +20,123 @@ import '../../shared/widgets/event_card.dart';
 import '../../shared/widgets/feedback_states.dart';
 
 /// Multiview flow: pick live matches from the Home-style grid, then watch
-/// them share the screen. Tapping a pane opens that match's player (source
-/// switching + mute there); only one stream is audible at a time — the
-/// active pane in the grid, or the fullscreen player while it is open.
-class MultiviewScreen extends ConsumerWidget {
+/// them share the screen. On TV, a deterministic D-pad lattice walks the
+/// pane surfaces and their three corner buttons (source, audio, close).
+/// Only one pane is audible at a time — set explicitly via its audio button.
+class MultiviewScreen extends ConsumerStatefulWidget {
   const MultiviewScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MultiviewScreen> createState() => _MultiviewScreenState();
+}
+
+class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
+  final _gridKey = GlobalKey<_MultiviewGridState>();
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.watch(multiviewProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
-          onPressed: () => context.pop(),
-        ),
-        title: const Text('Multiview'),
-        actions: [
-          if (!controller.isEmpty)
-            TextButton.icon(
-              onPressed: controller.isFull ? null : () => _openPicker(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Add a match'),
-            ),
-        ],
-      ),
+      backgroundColor: Colors.black,
       body: Focus(
         child: controller.isEmpty
-            ? const _LiveMatchPicker(isRoute: false)
-            : Padding(
-                padding: const EdgeInsets.all(10),
-                child: _buildGrid(context, ref, controller),
+            ? Column(
+                children: [
+                  _mvTopBar(
+                    context: context,
+                    onBack: () => context.pop(),
+                    canAdd: false,
+                    onAdd: null,
+                    backNode: null,
+                    addNode: null,
+                  ),
+                  const Expanded(child: _LiveMatchPicker(isRoute: false)),
+                ],
+              )
+            : _MultiviewGrid(
+                key: _gridKey,
+                onBack: () => context.pop(),
+                onAdd: () => _openPicker(context),
+                onRemove: (index) => ref.read(multiviewProvider).remove(index),
+                onToggleAudio: (index) {
+                  final c = ref.read(multiviewProvider);
+                  if (c.activeIndex == index) {
+                    c.clearActive();
+                  } else {
+                    c.setActive(index);
+                  }
+                },
+                onOpenPlayer: (index) => _openPanePlayer(context, ref, index),
+                onChangeSource: (index) =>
+                    _openSourceSheet(context, ref, index),
               ),
       ),
     );
   }
 
-  void _openPicker(BuildContext context) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const _AddMatchScreen()));
-  }
-
-  Widget _buildGrid(
-    BuildContext context,
-    WidgetRef ref,
-    MultiviewController controller,
-  ) {
-    final panes = controller.panes;
-
-    Widget paneAt(int index) => _PaneTile(
-      // Keyed by pane id: removing an early pane must not shift later
-      // panes' state (and live backends) into the wrong slots.
-      key: ValueKey(panes[index].id),
-      autofocus: index == 0,
-      pane: panes[index],
-      isActive: controller.activeIndex == index,
-      onActivate: () => controller.setActive(index),
-      onRemove: () => controller.remove(index),
-      onOpenPlayer: () => _openPanePlayer(context, ref, index),
-      onChangeSource: () => _openSourceSheet(context, ref, index),
-    );
-
-    if (panes.length == 1) return paneAt(0);
-    if (panes.length == 2) {
-      // Half and half, side by side.
-      return Row(
-        children: [
-          Expanded(child: paneAt(0)),
-          const SizedBox(width: 8),
-          Expanded(child: paneAt(1)),
-        ],
-      );
-    }
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 16 / 9,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+  Widget _mvTopBar({
+    required BuildContext context,
+    required VoidCallback onBack,
+    required VoidCallback? onAdd,
+    required FocusNode? backNode,
+    required FocusNode? addNode,
+    required bool canAdd,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
       ),
-      itemCount: panes.length,
-      itemBuilder: (context, index) => paneAt(index),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 68,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                _TopButton(
+                  focusNode: backNode,
+                  icon: Icons.arrow_back,
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                  debugLabel: 'mv-top-back',
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Multiview',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (canAdd && onAdd != null)
+                  _TopButton(
+                    focusNode: addNode,
+                    icon: Icons.add,
+                    tooltip: 'Add a match',
+                    onPressed: onAdd,
+                    debugLabel: 'mv-top-add',
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  /// Lets the user swap one pane's source without leaving Multiview: the
-  /// sheet lists the match's resolved sources and [MultiviewController.replace]
-  /// swaps the pane to the chosen one (its tile reopens on the new source).
+  void _openPicker(BuildContext context) {
+    _gridKey.currentState?.pauseUiTimer();
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const _AddMatchScreen()))
+        .whenComplete(() => _gridKey.currentState?.resumeUiTimer());
+  }
+
+  /// Source picker bar: swaps one pane's source without leaving Multiview.
   Future<void> _openSourceSheet(
     BuildContext context,
     WidgetRef ref,
@@ -117,9 +145,11 @@ class MultiviewScreen extends ConsumerWidget {
     final controller = ref.read(multiviewProvider);
     if (index < 0 || index >= controller.panes.length) return;
     final pane = controller.panes[index];
+    _gridKey.currentState?.pauseUiTimer();
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      constraints: const BoxConstraints(maxHeight: 320),
       builder: (sheetContext) => _PaneSourceSheet(
         eventId: pane.event.id,
         currentSource: pane.source,
@@ -129,11 +159,12 @@ class MultiviewScreen extends ConsumerWidget {
         },
       ),
     );
+    _gridKey.currentState?.resumeUiTimer();
   }
 
   /// Opens the tapped match in the fullscreen player at the pane's current
-  /// source. Pane audio is suspended while the player is open (so only one
-  /// stream is ever audible) and restored to this pane on return.
+  /// source. Pane audio is suspended while the player is open and restored
+  /// to this pane on return.
   Future<void> _openPanePlayer(
     BuildContext context,
     WidgetRef ref,
@@ -143,6 +174,7 @@ class MultiviewScreen extends ConsumerWidget {
     if (index < 0 || index >= controller.panes.length) return;
     final pane = controller.panes[index];
     controller.clearActive();
+    _gridKey.currentState?.pauseUiTimer();
 
     List<StreamSource> streams;
     try {
@@ -170,6 +202,7 @@ class MultiviewScreen extends ConsumerWidget {
       ),
     );
     if (!context.mounted) return;
+    _gridKey.currentState?.resumeUiTimer();
     final current = ref.read(multiviewProvider);
     final restored = current.panes.indexWhere((p) => p.id == pane.id);
     if (restored >= 0) {
@@ -177,6 +210,495 @@ class MultiviewScreen extends ConsumerWidget {
     } else if (current.panes.isNotEmpty) {
       current.setActive(0);
     }
+  }
+}
+
+enum _MvTargetKind { top, pane, button }
+
+class _MvTarget {
+  const _MvTarget(this.kind, this.index, this.slot);
+
+  final _MvTargetKind kind;
+
+  /// Top-button index or pane index.
+  final int index;
+
+  /// -1 for a pane surface; 0=source, 1=audio, 2=close for a pane button.
+  final int slot;
+}
+
+/// Deterministic TV grid: own top-bar nodes, pane surface nodes, and three
+/// button nodes per pane. D-pad movement uses grid coordinates instead of
+/// Flutter's geometric traversal, which dropped RIGHT presses and could never
+/// reach corner buttons. Pane chrome fades after 5s of no remote activity.
+class _MultiviewGrid extends ConsumerStatefulWidget {
+  const _MultiviewGrid({
+    required this.onBack,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onToggleAudio,
+    required this.onOpenPlayer,
+    required this.onChangeSource,
+    super.key,
+  });
+
+  final VoidCallback onBack;
+  final VoidCallback onAdd;
+  final void Function(int index) onRemove;
+  final void Function(int index) onToggleAudio;
+  final void Function(int index) onOpenPlayer;
+  final void Function(int index) onChangeSource;
+
+  @override
+  ConsumerState<_MultiviewGrid> createState() => _MultiviewGridState();
+}
+
+class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
+  static const _uiHideDelay = Duration(seconds: 5);
+
+  final FocusNode _backNode = FocusNode(debugLabel: 'mv-top-back');
+  final FocusNode _addNode = FocusNode(debugLabel: 'mv-top-add');
+  final List<FocusNode> _paneNodes = <FocusNode>[];
+  final List<List<FocusNode>> _buttonNodes = <List<FocusNode>>[];
+
+  bool _uiVisible = true;
+  bool _timerPaused = false;
+  Timer? _hideTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _armUiTimer();
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _backNode.dispose();
+    _addNode.dispose();
+    for (final node in _paneNodes) {
+      node.dispose();
+    }
+    for (final row in _buttonNodes) {
+      for (final node in row) {
+        node.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  void _armUiTimer() {
+    _hideTimer?.cancel();
+    if (_timerPaused) return;
+    _hideTimer = Timer(_uiHideDelay, _autoHideUi);
+  }
+
+  void _revealUi() {
+    if (!mounted) return;
+    if (!_uiVisible) setState(() => _uiVisible = true);
+    _armUiTimer();
+  }
+
+  void _autoHideUi() {
+    if (!mounted || !_uiVisible || _timerPaused) return;
+    // Move focus off a button onto its pane surface so buttons are not left
+    // focused while invisible — the next remote press re-shows everything.
+    final primary = FocusManager.instance.primaryFocus;
+    final target = _targetOf(primary);
+    if (target != null &&
+        target.kind == _MvTargetKind.button &&
+        target.index < _paneNodes.length) {
+      _paneNodes[target.index].requestFocus();
+    }
+    setState(() => _uiVisible = false);
+  }
+
+  void pauseUiTimer() {
+    _timerPaused = true;
+    _hideTimer?.cancel();
+    if (mounted && !_uiVisible) setState(() => _uiVisible = true);
+  }
+
+  void resumeUiTimer() {
+    _timerPaused = false;
+    _armUiTimer();
+  }
+
+  int get _columns => ref.read(multiviewProvider).panes.length == 1 ? 1 : 2;
+
+  (int, int) _coord(int index) => (index ~/ _columns, index % _columns);
+
+  int? _paneAt(int row, int col) {
+    final count = ref.read(multiviewProvider).panes.length;
+    if (row < 0 || col < 0 || col >= _columns) return null;
+    final index = row * _columns + col;
+    return index < count ? index : null;
+  }
+
+  void _syncNodes(int count) {
+    while (_paneNodes.length < count) {
+      _paneNodes.add(FocusNode(debugLabel: 'mv-pane-${_paneNodes.length}'));
+    }
+    while (_buttonNodes.length < count) {
+      final paneIndex = _buttonNodes.length;
+      _buttonNodes.add([
+        FocusNode(debugLabel: 'mv-btn-$paneIndex-source'),
+        FocusNode(debugLabel: 'mv-btn-$paneIndex-audio'),
+        FocusNode(debugLabel: 'mv-btn-$paneIndex-close'),
+      ]);
+    }
+  }
+
+  _MvTarget? _targetOf(FocusNode? node) {
+    if (node == null) return null;
+    for (final candidate in <FocusNode>[node, ...node.ancestors]) {
+      if (candidate == _backNode) {
+        return const _MvTarget(_MvTargetKind.top, 0, -1);
+      }
+      if (candidate == _addNode) {
+        return const _MvTarget(_MvTargetKind.top, 1, -1);
+      }
+      final paneIndex = _paneNodes.indexOf(candidate);
+      if (paneIndex >= 0) {
+        return _MvTarget(_MvTargetKind.pane, paneIndex, -1);
+      }
+      for (var p = 0; p < _buttonNodes.length; p++) {
+        final slot = _buttonNodes[p].indexOf(candidate);
+        if (slot >= 0) return _MvTarget(_MvTargetKind.button, p, slot);
+      }
+    }
+    return null;
+  }
+
+  void _focus(_MvTarget target) {
+    switch (target.kind) {
+      case _MvTargetKind.top:
+        (target.index == 0 ? _backNode : _addNode).requestFocus();
+      case _MvTargetKind.pane:
+        _paneNodes[target.index].requestFocus();
+      case _MvTargetKind.button:
+        _buttonNodes[target.index][target.slot].requestFocus();
+    }
+  }
+
+  /// Deterministic lattice navigation. From a pane surface LEFT/RIGHT/UP/DOWN
+  /// move to the adjacent match; from a button, LEFT/RIGHT walk its row and
+  /// cross pane edges, UP/DOWN cross rows at the same button slot.
+  _MvTarget? _move(_MvTarget from, LogicalKeyboardKey key) {
+    final count = ref.read(multiviewProvider).panes.length;
+    final left = key == LogicalKeyboardKey.arrowLeft;
+    final right = key == LogicalKeyboardKey.arrowRight;
+    final up = key == LogicalKeyboardKey.arrowUp;
+    final down = key == LogicalKeyboardKey.arrowDown;
+    if (!left && !right && !up && !down) return null;
+
+    if (from.kind == _MvTargetKind.top) {
+      if (left) return const _MvTarget(_MvTargetKind.top, 0, -1);
+      if (right) return const _MvTarget(_MvTargetKind.top, 1, -1);
+      if (down && count > 0) return const _MvTarget(_MvTargetKind.pane, 0, -1);
+      return from;
+    }
+
+    final (row, col) = _coord(from.index);
+
+    if (from.kind == _MvTargetKind.pane) {
+      if (left) {
+        final target = _paneAt(row, col - 1);
+        if (target != null) return _MvTarget(_MvTargetKind.pane, target, -1);
+        return from;
+      }
+      if (right) {
+        final target = _paneAt(row, col + 1);
+        if (target != null) return _MvTarget(_MvTargetKind.pane, target, -1);
+        return from;
+      }
+      if (up) {
+        var r = row - 1;
+        while (r >= 0) {
+          final target = _paneAt(r, col) ?? _paneAt(r, _columns - 1);
+          if (target != null) return _MvTarget(_MvTargetKind.pane, target, -1);
+          r--;
+        }
+        return const _MvTarget(_MvTargetKind.top, 0, -1);
+      }
+      if (down) {
+        var r = row + 1;
+        while (r < (count / _columns).ceil()) {
+          final target = _paneAt(r, col) ?? _paneAt(r, 0);
+          if (target != null) return _MvTarget(_MvTargetKind.pane, target, -1);
+          r++;
+        }
+        // Bottom row: DOWN drops into this pane's button row.
+        return _MvTarget(_MvTargetKind.button, from.index, 0);
+      }
+      return from;
+    }
+
+    // Button target: slot 0=source, 1=audio, 2=close.
+    final slot = from.slot;
+    if (left) {
+      if (slot > 0) {
+        return _MvTarget(_MvTargetKind.button, from.index, slot - 1);
+      }
+      final neighbour = _paneAt(row, col - 1);
+      if (neighbour != null) {
+        return _MvTarget(_MvTargetKind.button, neighbour, 2);
+      }
+      return from;
+    }
+    if (right) {
+      if (slot < 2) {
+        return _MvTarget(_MvTargetKind.button, from.index, slot + 1);
+      }
+      final neighbour = _paneAt(row, col + 1);
+      if (neighbour != null) {
+        return _MvTarget(_MvTargetKind.button, neighbour, 0);
+      }
+      return from;
+    }
+    if (up) {
+      if (row == 0) return _MvTarget(_MvTargetKind.pane, from.index, -1);
+      var r = row - 1;
+      while (r >= 0) {
+        final target = _paneAt(r, col) ?? _paneAt(r, _columns - 1);
+        if (target != null) {
+          return _MvTarget(_MvTargetKind.button, target, slot);
+        }
+        r--;
+      }
+      return _MvTarget(_MvTargetKind.pane, from.index, -1);
+    }
+    if (down) {
+      var r = row + 1;
+      while (r < (count / _columns).ceil()) {
+        final target = _paneAt(r, col) ?? _paneAt(r, 0);
+        if (target != null) {
+          return _MvTarget(_MvTargetKind.button, target, slot);
+        }
+        r++;
+      }
+      return from;
+    }
+    return from;
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Any remote button brings back the faded pane chrome and re-arms 5s.
+    _revealUi();
+    final primary = FocusManager.instance.primaryFocus;
+    final target = _targetOf(primary);
+    if (target == null) {
+      if (ref.read(multiviewProvider).panes.isNotEmpty &&
+          event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _focus(const _MvTarget(_MvTargetKind.pane, 0, -1));
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    final next = _move(target, event.logicalKey);
+    if (next == null) return KeyEventResult.ignored;
+    _focus(next);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = ref.watch(multiviewProvider);
+    final panes = controller.panes;
+    _syncNodes(panes.length);
+    final canAdd = !controller.isFull;
+
+    return Focus(
+      onKeyEvent: _handleKey,
+      child: Column(
+        children: [
+          _mvTopBar(
+            context: context,
+            onBack: widget.onBack,
+            onAdd: widget.onAdd,
+            backNode: _backNode,
+            addNode: canAdd ? _addNode : null,
+            canAdd: canAdd,
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: _buildPaneGrid(panes, controller),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaneGrid(
+    List<MultiviewPane> panes,
+    MultiviewController controller,
+  ) {
+    final columns = _columns;
+    final rows = <Widget>[];
+    for (var row = 0; row < (panes.length / columns).ceil(); row++) {
+      final rowPanes = <Widget>[];
+      for (var col = 0; col < columns; col++) {
+        final index = row * columns + col;
+        if (index >= panes.length) continue;
+        if (col > 0) rowPanes.add(const SizedBox(width: 8));
+        rowPanes.add(
+          Expanded(
+            child: _PaneTile(
+              key: ValueKey(panes[index].id),
+              pane: panes[index],
+              paneNode: _paneNodes[index],
+              buttonNodes: _buttonNodes[index],
+              isAudible: controller.activeIndex == index,
+              showUi: _uiVisible,
+              onKeyActivity: _revealUi,
+              onOpenPlayer: () => widget.onOpenPlayer(index),
+              onRemove: () => widget.onRemove(index),
+              onChangeSource: () => widget.onChangeSource(index),
+              onToggleAudio: () => widget.onToggleAudio(index),
+            ),
+          ),
+        );
+      }
+      if (row > 0) rows.add(const SizedBox(height: 8));
+      rows.add(
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rowPanes,
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
+  }
+
+  Widget _mvTopBar({
+    required BuildContext context,
+    required VoidCallback onBack,
+    required VoidCallback? onAdd,
+    required FocusNode? backNode,
+    required FocusNode? addNode,
+    required bool canAdd,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 68,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                _TopButton(
+                  focusNode: backNode,
+                  icon: Icons.arrow_back,
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                  debugLabel: 'mv-top-back',
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Multiview',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (canAdd && onAdd != null)
+                  _TopButton(
+                    focusNode: addNode,
+                    icon: Icons.add,
+                    tooltip: 'Add a match',
+                    onPressed: onAdd,
+                    debugLabel: 'mv-top-add',
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopButton extends StatefulWidget {
+  const _TopButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    required this.debugLabel,
+    this.focusNode,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final String debugLabel;
+  final FocusNode? focusNode;
+
+  @override
+  State<_TopButton> createState() => _TopButtonState();
+}
+
+class _TopButtonState extends State<_TopButton> {
+  final FocusNode _internalNode = FocusNode();
+  bool _focused = false;
+
+  FocusNode get _node => widget.focusNode ?? _internalNode;
+
+  @override
+  void dispose() {
+    _internalNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _node,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      child: Semantics(
+        label: widget.tooltip,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _focused
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border: _focused
+                  ? Border.all(color: Colors.white, width: 2)
+                  : null,
+            ),
+            child: Tooltip(
+              message: widget.tooltip,
+              child: Icon(widget.icon, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -423,28 +945,32 @@ class _PaneSourceSheet extends ConsumerWidget {
 class _PaneTile extends ConsumerStatefulWidget {
   const _PaneTile({
     required this.pane,
-    required this.isActive,
-    required this.onActivate,
-    required this.onRemove,
+    required this.paneNode,
+    required this.buttonNodes,
+    required this.isAudible,
+    required this.showUi,
+    required this.onKeyActivity,
     required this.onOpenPlayer,
+    required this.onRemove,
     required this.onChangeSource,
-    this.autofocus = false,
+    required this.onToggleAudio,
     super.key,
   });
 
   final MultiviewPane pane;
+  final FocusNode paneNode;
+  final List<FocusNode> buttonNodes;
 
-  /// Requests focus on mount (first pane in the grid).
-  final bool autofocus;
-  final bool isActive;
-  final VoidCallback onActivate;
-  final VoidCallback onRemove;
+  /// True only when this pane currently owns the audio (white outline).
+  final bool isAudible;
 
-  /// Tapping the pane opens the match in the fullscreen player.
+  /// False when the 5s idle timer faded out all pane chrome.
+  final bool showUi;
+  final VoidCallback onKeyActivity;
   final VoidCallback onOpenPlayer;
-
-  /// The source button (and long-press) swaps this pane's source in place.
+  final VoidCallback onRemove;
   final VoidCallback onChangeSource;
+  final VoidCallback onToggleAudio;
 
   @override
   ConsumerState<_PaneTile> createState() => _PaneTileState();
@@ -474,8 +1000,8 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     if (widget.pane.id != oldWidget.pane.id) {
       _reopenAttempts = 0;
       _open();
-    } else if (widget.isActive != oldWidget.isActive) {
-      _backend?.setVolume(widget.isActive ? 1 : 0);
+    } else if (widget.isAudible != oldWidget.isAudible) {
+      _backend?.setVolume(widget.isAudible ? 1 : 0);
     }
   }
 
@@ -535,12 +1061,9 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     _failed = false;
     if (!mounted) return;
 
-    // Panes must go through the same pipeline as the fullscreen player:
-    // a fresh resolve attempt for embed placeholders/stale tokens, then the
-    // local relay for token-bound hosts, then the Better Player backend
-    // (which also runs ClearKey sessions). Handing the picked URL straight
-    // to a player fails for embeds, extensionless token playlists, DamiTV
-    // signed feeds and ClearKey DASH.
+    // Panes go through the same pipeline as the fullscreen player: a fresh
+    // resolve attempt, then the local relay for token-bound hosts, then the
+    // Better Player backend (which also runs ClearKey sessions).
     var source = widget.pane.source;
     try {
       source = await ref
@@ -548,8 +1071,7 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
           .resolveAtPlay(widget.pane.event, source)
           .timeout(const Duration(seconds: 22));
     } catch (_) {
-      // Keep the picked source; the embed/dash checks below fail the pane
-      // gracefully instead of crashing it.
+      // Keep the picked source; the embed/dash checks below fail gracefully.
     }
     if (seq != _openSeq || !mounted) return;
     if (source.isEmbed || !source.hasUrl) {
@@ -589,18 +1111,14 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
         backend.dispose();
         return;
       }
-      // Every pane must keep playing simultaneously: without this, each
-      // ExoPlayer takes audio focus on play() and pauses the others, so
-      // panes freeze in alternation. Audibility is governed by volume
-      // (active pane only), not focus.
+      // Every pane must keep playing simultaneously: each ExoPlayer takes
+      // audio focus on play() and pauses the others without this.
       backend.setMixWithOthers(true);
-      await backend.setVolume(widget.isActive ? 1 : 0);
+      await backend.setVolume(widget.isAudible ? 1 : 0);
       await backend.play();
       if (seq != _openSeq || !mounted) return;
-      // Keep the TV awake while panes are playing (see VideoPlayerScreen).
       WakelockPlus.enable().ignore();
     } catch (_) {
-      // The pane shows the error fallback; other panes keep playing.
       if (seq == _openSeq && mounted) _failed = true;
     }
     if (seq == _openSeq && mounted && !_failed) {
@@ -618,19 +1136,17 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     final backend = _backend;
     final ready = backend != null && backend.isInitialized && !_failed;
     final title = widget.pane.event.title;
+    final streamName = widget.pane.source.name;
+    final buttons = widget.buttonNodes;
 
     return Focus(
-      autofocus: widget.autofocus,
-      onFocusChange: (focused) {
-        if (focused) widget.onActivate();
-      },
-      // GestureDetector taps don't fire from ENTER on a focused pane, so
-      // activate the player explicitly (same as tapping the pane).
+      focusNode: widget.paneNode,
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            (event.logicalKey == LogicalKeyboardKey.enter ||
-                event.logicalKey == LogicalKeyboardKey.select ||
-                event.logicalKey == LogicalKeyboardKey.space)) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        widget.onKeyActivity();
+        if (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.select ||
+            event.logicalKey == LogicalKeyboardKey.space) {
           widget.onOpenPlayer();
           return KeyEventResult.handled;
         }
@@ -638,17 +1154,16 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
       },
       child: GestureDetector(
         onTap: widget.onOpenPlayer,
-        onLongPress: widget.onChangeSource,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
             color: Colors.black,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: widget.isActive
+              color: widget.isAudible
                   ? theme.colorScheme.onSurface
                   : theme.dividerColor,
-              width: widget.isActive ? 3 : 1,
+              width: widget.isAudible ? 3 : 1,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -673,43 +1188,92 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
                 const Center(
                   child: Icon(Icons.error_outline, color: Colors.white54),
                 ),
-              Positioned(
-                left: 8,
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
+              // Match name, stream name, and all three buttons fade together
+              // after 5s of no remote activity and return on any button press.
+              AnimatedOpacity(
+                opacity: widget.showUi ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: IgnorePointer(
+                  ignoring: !widget.showUi,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          color: Colors.black54,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (streamName.isNotEmpty)
+                                Text(
+                                  streamName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        right: 6,
+                        child: Row(
+                          children: [
+                            _PaneCornerButton(
+                              focusNode: buttons[0],
+                              icon: Icons.source_outlined,
+                              tooltip: 'Change source',
+                              onPressed: widget.onChangeSource,
+                              onKeyActivity: widget.onKeyActivity,
+                            ),
+                            const SizedBox(width: 8),
+                            _PaneCornerButton(
+                              focusNode: buttons[1],
+                              icon: widget.isAudible
+                                  ? Icons.volume_up
+                                  : Icons.volume_off,
+                              tooltip: widget.isAudible
+                                  ? 'Mute this match'
+                                  : 'Enable audio for this match',
+                              highlighted: widget.isAudible,
+                              onPressed: widget.onToggleAudio,
+                              onKeyActivity: widget.onKeyActivity,
+                            ),
+                            const Spacer(),
+                            _PaneCornerButton(
+                              focusNode: buttons[2],
+                              icon: Icons.close,
+                              tooltip: 'Remove from Multiview',
+                              onPressed: widget.onRemove,
+                              onKeyActivity: widget.onKeyActivity,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  color: Colors.black54,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 6,
-                bottom: 6,
-                child: _PaneCornerButton(
-                  icon: Icons.source_outlined,
-                  tooltip: 'Change source',
-                  onPressed: widget.onChangeSource,
-                ),
-              ),
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: _PaneCornerButton(
-                  icon: Icons.close,
-                  onPressed: widget.onRemove,
                 ),
               ),
             ],
@@ -720,57 +1284,83 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
   }
 }
 
-/// Panes' corner buttons on live video: when remote-focused they invert
-/// to a white disc with a black icon, so button focus is unmistakable
-/// and distinguishable from the pane's own active border.
+/// Pane buttons on live video. Single focus node with explicit activation, so
+/// TV D-pad can land on and press them (no separate InkWell focus node).
+/// When focused they invert to a white disc with a black icon.
 class _PaneCornerButton extends StatefulWidget {
   const _PaneCornerButton({
+    required this.focusNode,
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
-    this.tooltip,
+    required this.onKeyActivity,
+    this.highlighted = false,
   });
 
+  final FocusNode focusNode;
   final IconData icon;
+  final String tooltip;
   final VoidCallback onPressed;
-  final String? tooltip;
+  final VoidCallback onKeyActivity;
+  final bool highlighted;
 
   @override
   State<_PaneCornerButton> createState() => _PaneCornerButtonState();
 }
 
 class _PaneCornerButtonState extends State<_PaneCornerButton> {
-  final FocusNode _node = FocusNode(debugLabel: 'pane-corner');
   bool _focused = false;
 
   @override
-  void dispose() {
-    _node.dispose();
-    super.dispose();
-  }
-
-  void _handleFocus(bool focused) {
-    if (_focused != focused) setState(() => _focused = focused);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final inverted = _focused || widget.highlighted;
     return Focus(
-      onFocusChange: _handleFocus,
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _focused ? Colors.white : Colors.transparent,
-        ),
-        child: IconButton(
-          focusNode: _node,
-          tooltip: widget.tooltip,
-          focusColor: Colors.white38,
-          icon: Icon(
-            widget.icon,
-            color: _focused ? Colors.black : Colors.white,
-            size: 18,
+      focusNode: widget.focusNode,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent) {
+          widget.onKeyActivity();
+          if (event.logicalKey == LogicalKeyboardKey.enter ||
+              event.logicalKey == LogicalKeyboardKey.select ||
+              event.logicalKey == LogicalKeyboardKey.space) {
+            widget.onPressed();
+            return KeyEventResult.handled;
+          }
+        }
+        // Arrows (and any other remote keys) bubble to the grid's router.
+        return KeyEventResult.ignored;
+      },
+      child: Semantics(
+        label: widget.tooltip,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onPressed,
+          child: Tooltip(
+            message: widget.tooltip,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: inverted
+                    ? Colors.white
+                    : Colors.black.withValues(alpha: 0.65),
+                border: _focused
+                    ? Border.all(color: Colors.white, width: 2)
+                    : null,
+              ),
+              child: Icon(
+                widget.icon,
+                color: inverted ? Colors.black : Colors.white,
+                size: 18,
+              ),
+            ),
           ),
-          onPressed: widget.onPressed,
         ),
       ),
     );

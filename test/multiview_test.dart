@@ -211,8 +211,8 @@ void main() {
     expect(controller.panes, hasLength(1));
     expect(controller.panes.single.event.id, 'live1');
     expect(controller.activeIndex, 0);
-    // With a pane on screen, the Add a match button appears.
-    expect(find.text('Add a match'), findsOneWidget);
+    // With a pane on screen, the Add a match button appears (icon + tooltip).
+    expect(find.byTooltip('Add a match'), findsOneWidget);
 
     // Let the pane's player-open timers (ASMS fetch, init timeout) elapse
     // so no fake-async timers leak past the test.
