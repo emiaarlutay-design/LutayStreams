@@ -13,7 +13,7 @@ final fplStandingsProvider = FutureProvider.autoDispose<FplStandingsPage>((
 ) {
   final settings = ref.watch(settingsProvider);
   if (!settings.hasFplLeague) {
-    throw StateError('Enable FPL and enter a mini-league code in Settings');
+    throw StateError('Enable FPL and enter your FPL League ID in Settings');
   }
   return ref.watch(fplRepositoryProvider).standings(settings.fplLeagueCode);
 });
@@ -53,7 +53,7 @@ class FplScreen extends ConsumerWidget {
         body: EmptyState(
           icon: Icons.leaderboard_outlined,
           title: 'FPL mini-league is off',
-          message: 'Enable it in Settings and enter your mini-league code.',
+          message: 'Enable it in Settings and enter your FPL League ID.',
           action: ElevatedButton(
             onPressed: () => context.go('/settings'),
             child: const Text('Open settings'),

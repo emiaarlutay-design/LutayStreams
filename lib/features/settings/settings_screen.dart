@@ -80,9 +80,10 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   settings.fplLeagueCode.trim().isEmpty
-                      ? 'Enter the code from your FPL mini-league URL, then '
-                            'press Enter. The FPL tab appears once a code is set.'
-                      : 'League code: ${settings.fplLeagueCode}',
+                      ? 'Enter your FPL League ID (the numeric ID from your '
+                            'mini-league URL — NOT the join code), then tap Save. '
+                            'The FPL tab appears once a League ID is set.'
+                      : 'FPL League ID: ${settings.fplLeagueCode}',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -284,23 +285,70 @@ class _FplLeagueFieldState extends State<_FplLeagueField> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.initialCode,
   );
+  final FocusNode _fieldNode = FocusNode(debugLabel: 'fpl-league-id');
+  final FocusNode _saveNode = FocusNode(debugLabel: 'fpl-league-id-save');
+
+  @override
+  void didUpdateWidget(covariant _FplLeagueField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCode != oldWidget.initialCode &&
+        widget.initialCode != _controller.text) {
+      _controller.text = widget.initialCode;
+    }
+  }
 
   @override
   void dispose() {
     _controller.dispose();
+    _fieldNode.dispose();
+    _saveNode.dispose();
     super.dispose();
+  }
+
+  /// Saves the ID, closes the on-screen/TV keyboard, and hands focus to the
+  /// Save button. Without the explicit unfocus + handoff, TV remotes stayed
+  /// trapped in the text field and kept reopening the keyboard when scrolling
+  /// down Settings; mobile had no way to submit at all apart from the soft
+  /// keyboard's Enter key.
+  void _submit() {
+    widget.onSaved(_controller.text.trim());
+    _fieldNode.unfocus();
+    _saveNode.requestFocus();
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('FPL League ID saved.')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      keyboardType: TextInputType.number,
-      decoration: const InputDecoration(
-        labelText: 'Mini-league code',
-        hintText: 'e.g. 123456',
-      ),
-      onSubmitted: (value) => widget.onSaved(value.trim()),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            focusNode: _fieldNode,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'FPL League ID',
+              hintText: 'e.g. 123456 (not the join code)',
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FilledButton.icon(
+            focusNode: _saveNode,
+            onPressed: _submit,
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Save'),
+          ),
+        ),
+      ],
     );
   }
 }

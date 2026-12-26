@@ -72,7 +72,7 @@ class FplRepository {
   }) async {
     final id = int.tryParse(leagueCode.trim());
     if (id == null || id <= 0) {
-      throw const FormatException('Enter a numeric mini-league code');
+      throw const FormatException('Enter a numeric FPL League ID');
     }
 
     FplLeague? league;
