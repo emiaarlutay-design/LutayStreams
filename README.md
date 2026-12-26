@@ -5,10 +5,17 @@ A live sports streaming app built for big screens—featuring multiview playback
 ---
 
 ## Preview
-<img width="720" height="1458" alt="Screenshot_20261225_113502" src="https://github.com/user-attachments/assets/d67e9f52-3c87-4cdb-ab1a-da9471fb50f2" />
-<img width="720" height="1458" alt="Screenshot_20261225_113529" src="https://github.com/user-attachments/assets/5c003ff0-d47d-4393-986b-5415313556f5" />
-<img width="720" height="1458" alt="Screenshot_20261225_113535" src="https://github.com/user-attachments/assets/b920eb9b-0909-4cb7-8b77-71c3fca54e1e" />
-<img width="1600" height="720" alt="Screenshot_20261225_113708" src="https://github.com/user-attachments/assets/b2788b17-9b1e-4b97-ad95-fc5956d81bdc" />
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/d67e9f52-3c87-4cdb-ab1a-da9471fb50f2" alt="LutayStreams Screenshot 1" width="31%" />
+  <img src="https://github.com/user-attachments/assets/5c003ff0-d47d-4393-986b-5415313556f5" alt="LutayStreams Screenshot 2" width="31%" />
+  <img src="https://github.com/user-attachments/assets/b920eb9b-0909-4cb7-8b77-71c3fca54e1e" alt="LutayStreams Screenshot 3" width="31%" />
+</p>
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/b2788b17-9b1e-4b97-ad95-fc5956d81bdc" alt="LutayStreams Landscape Preview" width="96%" />
+</p>
+
 ---
 
 ## Key Features
