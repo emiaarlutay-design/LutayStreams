@@ -532,10 +532,49 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     );
   }
 
+  Widget _paneTile(int index, MultiviewController controller) {
+    final pane = controller.panes[index];
+    return _PaneTile(
+      key: ValueKey(pane.id),
+      pane: pane,
+      paneNode: _paneNodes[index],
+      buttonNodes: _buttonNodes[index],
+      isAudible: controller.activeIndex == index,
+      showUi: _uiVisible,
+      onKeyActivity: _revealUi,
+      onOpenPlayer: () => widget.onOpenPlayer(index),
+      onRemove: () => widget.onRemove(index),
+      onChangeSource: () => widget.onChangeSource(index),
+      onToggleAudio: () => widget.onToggleAudio(index),
+    );
+  }
+
   Widget _buildPaneGrid(
     List<MultiviewPane> panes,
     MultiviewController controller,
   ) {
+    // Two panes: side-by-side 16:9 rectangles centred vertically. Giving each
+    // half the full screen height made them squares and cropped the 16:9 feed
+    // (scoreboards cut off). The 16:9 AspectRatio keeps both feeds complete.
+    if (panes.length == 2) {
+      Widget slot(int index) => Center(
+        child: SizedBox(
+          width: double.infinity,
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: _paneTile(index, controller),
+          ),
+        ),
+      );
+      return Row(
+        children: [
+          Expanded(child: slot(0)),
+          const SizedBox(width: 8),
+          Expanded(child: slot(1)),
+        ],
+      );
+    }
+
     final columns = _columns;
     final rows = <Widget>[];
     for (var row = 0; row < (panes.length / columns).ceil(); row++) {
@@ -544,23 +583,7 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
         final index = row * columns + col;
         if (index >= panes.length) continue;
         if (col > 0) rowPanes.add(const SizedBox(width: 8));
-        rowPanes.add(
-          Expanded(
-            child: _PaneTile(
-              key: ValueKey(panes[index].id),
-              pane: panes[index],
-              paneNode: _paneNodes[index],
-              buttonNodes: _buttonNodes[index],
-              isAudible: controller.activeIndex == index,
-              showUi: _uiVisible,
-              onKeyActivity: _revealUi,
-              onOpenPlayer: () => widget.onOpenPlayer(index),
-              onRemove: () => widget.onRemove(index),
-              onChangeSource: () => widget.onChangeSource(index),
-              onToggleAudio: () => widget.onToggleAudio(index),
-            ),
-          ),
-        );
+        rowPanes.add(Expanded(child: _paneTile(index, controller)));
       }
       if (row > 0) rows.add(const SizedBox(height: 8));
       rows.add(
@@ -1172,7 +1195,9 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
               if (ready)
                 SizedBox.expand(
                   child: FittedBox(
-                    fit: BoxFit.cover,
+                    // Never crop: contain keeps the whole 16:9 feed (including
+                    // scoreboards) visible regardless of the pane's shape.
+                    fit: BoxFit.contain,
                     child: SizedBox(
                       width: 320,
                       height: 180,

@@ -178,6 +178,26 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   });
 
+  testWidgets('two panes are 16:9 rectangles and video is never cropped', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final controller = MultiviewController();
+    controller.add(_event('e0', 'Match 0'), _source);
+    controller.add(_event('e1', 'Match 1'), _source);
+    await pumpGrid(tester, controller);
+
+    final aspectRatios = tester
+        .widgetList<AspectRatio>(find.byType(AspectRatio))
+        .toList();
+    expect(aspectRatios.length, 2);
+    for (final ratio in aspectRatios) {
+      expect(ratio.aspectRatio, closeTo(16 / 9, 0.001));
+    }
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+  });
+
   testWidgets('audio button switches audible pane; hover does not', (
     tester,
   ) async {
