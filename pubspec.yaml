@@ -1,0 +1,64 @@
+name: lutaystreams
+description: "LutayStreams — a clean, ad-free, monochrome sports aggregator for Android TV, Android, iOS and beyond."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State + routing
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.8.1
+
+  # Network + persistence
+  dio: ^5.7.0
+  shared_preferences: ^2.3.3
+
+  # Playback. Better Player is the primary backend on Android / iOS / desktop
+  # / web; video_player remains the fallback backend on Tizen (via
+  # video_player_tizen) and is the rollout-safe default until the flag is on.
+  better_player: ^1.39.0
+  video_player: ^2.9.2
+
+  # Resolves JavaScript-driven embed pages in a hidden platform WebView.
+  webview_flutter: ^4.14.1
+
+  # UI helpers
+  cached_network_image: ^3.3.1
+  url_launcher: ^6.3.1
+  encrypt: ^5.0.3
+  intl: ^0.20.2
+  equatable: ^2.0.5
+
+  # Flutter 3.50's decoupled Material library (replaces flutter/material.dart)
+  material_ui: ^1.11.1
+  crypto: ^3.0.8
+  pointycastle: ^3.9.1
+  wakelock_plus: ^1.8.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/images/app_icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/images/app_icon.png"
+  remove_alpha_ios: true
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/data/sportzx_events.json
+    - assets/leagues/

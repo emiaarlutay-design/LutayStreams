@@ -1,0 +1,66 @@
+# Builds an UNSIGNED iOS IPA for sideloading with SideStore / AltStore.
+#
+# Why unsigned: a paid Apple Developer account is not required for sideloading.
+# SideStore re-signs this IPA with a free Apple ID on-device. The only trade-off
+# is that free-signed apps expire every 7 days and SideStore auto-refreshes them.
+#
+# Trigger: the "Run workflow" button (Actions tab) or pushing a tag like v1.0.1.
+# Output: download "LutayStreams-unsigned-ipa" from the workflow run's Artifacts.
+
+name: Build iOS unsigned IPA (SideStore sideload)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Matches the local toolchain. Change if you upgrade Flutter locally.
+          flutter-version: "3.50.1"
+          channel: "stable"
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      - name: Install Dart dependencies
+        run: flutter pub get
+
+      # --no-codesign is the whole trick: Xcode skips signing entirely, so no
+      # certificate / provisioning profile / Apple Developer account is needed.
+      - name: Build iOS release (no code signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/ios -type d -name 'Runner.app' | head -n 1)"
+          if [ -z "$APP_PATH" ]; then
+            echo "Runner.app not found under build/ios" >&2
+            exit 1
+          fi
+          echo "Found app bundle at: $APP_PATH"
+          rm -rf Payload LutayStreams.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          # An IPA is just a zip with a top-level Payload/ folder.
+          zip -qry LutayStreams.ipa Payload
+          ls -lh LutayStreams.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LutayStreams-unsigned-ipa
+          path: LutayStreams.ipa
+          if-no-files-found: error
