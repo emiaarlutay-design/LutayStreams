@@ -136,8 +136,8 @@ class _AppShellState extends ConsumerState<AppShell>
 
     final destinations = <_Destination>[
       _destinationHome,
-      if (hasFplLeague) _destinationFpl,
       if (highlightsEnabled) _destinationHighlights,
+      if (hasFplLeague) _destinationFpl,
       _destinationSettings,
     ];
     final selectedIndex = AppShell._selectedIndex(
@@ -183,13 +183,16 @@ class _TvShell extends StatefulWidget {
   State<_TvShell> createState() => _TvShellState();
 }
 
-class _TvShellState extends State<_TvShell> {
-  /// Icon-only until focus enters the rail, like other TV streaming apps.
-  bool _expanded = false;
-  int _sidebarFocusCount = 0;
+/// One icon-only button in the top navigation bar.
+class _NavEntry {
+  const _NavEntry({this.destinationIndex, this.multiview = false});
 
+  final int? destinationIndex;
+  final bool multiview;
+}
+
+class _TvShellState extends State<_TvShell> {
   final List<FocusNode> _navNodes = <FocusNode>[];
-  final FocusNode _multiviewNode = FocusNode();
   final FocusNode _contentNode = FocusNode(debugLabel: 'shell-content');
 
   @override
@@ -198,21 +201,39 @@ class _TvShellState extends State<_TvShell> {
       node.dispose();
     }
     _navNodes.clear();
-    _multiviewNode.dispose();
     _contentNode.dispose();
     super.dispose();
   }
 
-  /// Index of the rail item [node] belongs to (the Multiview button counts
-  /// as one past the last destination), or null when focus is elsewhere.
-  /// Matches ancestors as well as the node itself: after directional
-  /// traversal the primary focus is usually a NavItem's inner InkWell
-  /// node, not the outer node in [_navNodes] — identity checks against
-  /// the outer nodes alone silently miss it.
-  int? _railIndexOf(FocusNode? node) {
+  /// TV bar order: Home, Highlights, FPL, Multiview, Settings.
+  List<_NavEntry> get _entries {
+    final list = <_NavEntry>[];
+    for (var i = 0; i < widget.destinations.length; i++) {
+      if (widget.showMultiviewButton &&
+          widget.destinations[i].path == '/settings') {
+        list.add(const _NavEntry(multiview: true));
+      }
+      list.add(_NavEntry(destinationIndex: i));
+    }
+    if (widget.showMultiviewButton && !list.any((e) => e.multiview)) {
+      list.add(const _NavEntry(multiview: true));
+    }
+    return list;
+  }
+
+  int _selectedNavIndex(List<_NavEntry> entries) {
+    final index = entries.indexWhere(
+      (e) => e.destinationIndex == widget.selectedIndex,
+    );
+    return index < 0 ? 0 : index;
+  }
+
+  /// Index of the top-bar item [node] belongs to, or null when focus is
+  /// elsewhere. Walks ancestors too: directional traversal may land on the
+  /// inner InkWell node rather than the outer node in [_navNodes].
+  int? _navIndexOf(FocusNode? node) {
     if (node == null) return null;
     for (final candidate in <FocusNode>[node, ...node.ancestors]) {
-      if (candidate == _multiviewNode) return widget.destinations.length;
       final index = _navNodes.indexOf(candidate);
       if (index >= 0) return index;
     }
@@ -225,113 +246,23 @@ class _TvShellState extends State<_TvShell> {
     return node.ancestors.contains(_contentNode);
   }
 
-  /// Rail order: destinations top-to-bottom, then the Multiview button.
-  int get _railMaxIndex =>
-      widget.destinations.length - 1 + (widget.showMultiviewButton ? 1 : 0);
-
-  void _focusRail(int index) {
-    if (!_expanded) setState(() => _expanded = true);
-    if (index < _navNodes.length) {
-      _navNodes[index].requestFocus();
-    } else if (widget.showMultiviewButton) {
-      _multiviewNode.requestFocus();
-    }
+  void _focusNav(int index, List<_NavEntry> entries) {
+    if (entries.isEmpty) return;
+    _navNodes[index.clamp(0, entries.length - 1)].requestFocus();
   }
 
-  void _activateRail(int index) {
-    if (index < widget.destinations.length) {
-      context.go(widget.destinations[index].path);
-    } else {
+  void _activateNav(int index, List<_NavEntry> entries) {
+    if (index < 0 || index >= entries.length) return;
+    final entry = entries[index];
+    if (entry.multiview) {
       context.push('/multiview');
+    } else {
+      context.go(widget.destinations[entry.destinationIndex!].path);
     }
   }
 
-  /// Routed pages live in the Navigator's own focus scope, so normal D-pad
-  /// traversal never crosses into the sidebar. Hand off explicitly, and
-  /// move through the rail manually: relying on directional traversal
-  /// between the rail's outer Focus nodes and its inner InkWell nodes
-  /// (in a nested scope inside a scrollable) made items unreachable.
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    // Act on key-down only: handling key-up as well would step twice
-    // per physical press.
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final primary = FocusManager.instance.primaryFocus;
-    // Nothing real focused (fresh launch, or after mouse-tap navigation):
-    // seed focus on the first focusable descendant so D-pad traversal has
-    // a starting leaf instead of dead-ending on the scope node. (An
-    // autofocused ancestor scope traps traversal in scrollables instead.)
-    final hasRealFocus =
-        primary != null &&
-        primary != _contentNode &&
-        primary is! FocusScopeNode;
-    final isDirectionOrSelect =
-        event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-        event.logicalKey == LogicalKeyboardKey.arrowRight ||
-        event.logicalKey == LogicalKeyboardKey.arrowUp ||
-        event.logicalKey == LogicalKeyboardKey.arrowDown ||
-        event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select;
-    // LEFT from the bare content node means "go to the rail" — don't seed.
-    final leftFromContentRoot =
-        event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-        primary == _contentNode;
-    if (!hasRealFocus && !leftFromContentRoot && isDirectionOrSelect) {
-      if (_seedContentFocus()) return KeyEventResult.handled;
-    }
-
-    final railIndex = _railIndexOf(primary);
-    if (railIndex != null) {
-      switch (event.logicalKey) {
-        case LogicalKeyboardKey.arrowDown:
-          final next = railIndex + 1;
-          if (next <= _railMaxIndex) _focusRail(next);
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.arrowUp:
-          if (railIndex > 0) _focusRail(railIndex - 1);
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.arrowRight:
-          if (!_seedContentFocus()) _contentNode.requestFocus();
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.arrowLeft:
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.enter:
-        case LogicalKeyboardKey.select:
-        case LogicalKeyboardKey.space:
-          // Centre on the outer rail node (no InkWell focused to activate
-          // it) still navigates; with the InkWell focused its own handler
-          // consumes the key before it reaches us.
-          _activateRail(railIndex);
-          return KeyEventResult.handled;
-        default:
-          return KeyEventResult.ignored;
-      }
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-        primary != null &&
-        _isInContent(primary) &&
-        widget.destinations.isNotEmpty) {
-      // Hand off to the rail only at the left edge of the content (first
-      // grid column, a full-width tile, ...). Elsewhere the default
-      // traversal moves between cards. Entering the rail lands on the
-      // currently selected destination.
-      final rect = primary == _contentNode ? null : primary.rect;
-      final contentRect = _contentNode.rect;
-      final atLeftEdge =
-          primary == _contentNode ||
-          (rect != null && rect.left - contentRect.left < 48);
-      if (atLeftEdge) {
-        _focusRail(
-          widget.selectedIndex.clamp(0, widget.destinations.length - 1),
-        );
-        return KeyEventResult.handled;
-      }
-    }
-    return KeyEventResult.ignored;
-  }
-
-  /// Focuses the first match card in the content (falling back to the first
-  /// focusable descendant). Returns false when nothing is focusable yet.
+  /// Top bar -> content. Starts on the first match card (existing TV
+  /// behaviour), falling back to the first focusable content descendant.
   bool _seedContentFocus() {
     FocusNode? firstAny;
     for (final descendant in _contentNode.descendants) {
@@ -346,102 +277,152 @@ class _TvShellState extends State<_TvShell> {
     return firstAny != null;
   }
 
-  void _onSidebarFocus(bool focused) {
-    if (focused) {
-      _sidebarFocusCount++;
-      if (!_expanded) setState(() => _expanded = true);
-      return;
-    }
-    _sidebarFocusCount = (_sidebarFocusCount - 1).clamp(0, 99);
-    // Moving between rail items fires lose/gain focus; wait for the next item
-    // before deciding that focus really left for the content area.
-    Future<void>.delayed(const Duration(milliseconds: 40), () {
-      if (!mounted) return;
-      if (_sidebarFocusCount == 0 && _expanded) {
-        setState(() => _expanded = false);
+  /// Home's status pills (All / Live / Today / Upcoming) are focusable
+  /// descendants labelled 'filter-pill'. Reaching them via UP from the top
+  /// of the card grid is what makes them selectable with a TV remote.
+  bool _focusFilterPill() {
+    for (final descendant in _contentNode.descendants) {
+      if (descendant.canRequestFocus &&
+          descendant.debugLabel == 'filter-pill') {
+        descendant.requestFocus();
+        return true;
       }
-    });
+    }
+    return false;
+  }
+
+  /// Explicit D-pad routing between the routed page's focus scope and the
+  /// top bar. Left/Right move along the bar; Down enters content; Up from
+  /// the top of content reaches Home's filter pills, then the bar.
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final primary = FocusManager.instance.primaryFocus;
+    final entries = _entries;
+    final hasRealFocus =
+        primary != null &&
+        primary != _contentNode &&
+        primary is! FocusScopeNode;
+    final isDirectionOrSelect =
+        event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+        event.logicalKey == LogicalKeyboardKey.arrowRight ||
+        event.logicalKey == LogicalKeyboardKey.arrowUp ||
+        event.logicalKey == LogicalKeyboardKey.arrowDown ||
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.select;
+    final upFromContentRoot =
+        event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        primary == _contentNode;
+    if (!hasRealFocus && !upFromContentRoot && isDirectionOrSelect) {
+      if (_seedContentFocus()) return KeyEventResult.handled;
+    }
+
+    final navIndex = _navIndexOf(primary);
+    if (navIndex != null) {
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowLeft:
+          if (navIndex > 0) _focusNav(navIndex - 1, entries);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowRight:
+          if (navIndex < entries.length - 1) {
+            _focusNav(navIndex + 1, entries);
+          }
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowDown:
+          if (!_seedContentFocus()) _contentNode.requestFocus();
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowUp:
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.enter:
+        case LogicalKeyboardKey.select:
+        case LogicalKeyboardKey.space:
+          _activateNav(navIndex, entries);
+          return KeyEventResult.handled;
+        default:
+          return KeyEventResult.ignored;
+      }
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        primary != null &&
+        _isInContent(primary)) {
+      final pillFocused = <FocusNode>[
+        primary,
+        ...primary.ancestors,
+      ].any((n) => n.debugLabel == 'filter-pill');
+      if (pillFocused) {
+        _focusNav(_selectedNavIndex(entries), entries);
+        return KeyEventResult.handled;
+      }
+      final contentRect = _contentNode.rect;
+      final rect = primary == _contentNode ? null : primary.rect;
+      final atTopEdge =
+          primary == _contentNode ||
+          (rect != null && rect.top - contentRect.top < 56);
+      if (atTopEdge) {
+        // On Home, UP from the first card row lands on the status filter
+        // pills so Live / Today / Upcoming are reachable and selectable.
+        if (_focusFilterPill()) return KeyEventResult.handled;
+        _focusNav(_selectedNavIndex(entries), entries);
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+        primary == _contentNode) {
+      _focusNav(_selectedNavIndex(entries), entries);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    while (_navNodes.length < widget.destinations.length) {
-      _navNodes.add(FocusNode());
+    final entries = _entries;
+    while (_navNodes.length < entries.length) {
+      _navNodes.add(FocusNode(debugLabel: 'tv-nav-${_navNodes.length}'));
     }
-    // FocusNodes are appended only; never remove live ones during the build
-    // pass since a previously focused node may still need disposal.
     return Scaffold(
       body: Focus(
         onKeyEvent: _handleKey,
-        child: Row(
+        child: Column(
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: _expanded ? 232 : 88,
+            Container(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                border: Border(right: BorderSide(color: theme.dividerColor)),
+                border: Border(bottom: BorderSide(color: theme.dividerColor)),
               ),
               child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        _expanded ? 24 : 0,
-                        28,
-                        _expanded ? 24 : 0,
-                        32,
-                      ),
-                      child: _expanded
-                          ? const Row(
-                              children: [
-                                AppLogo(size: 52),
-                                SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    'LUTAY\nSTREAMS',
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.4,
-                                      height: 1.1,
-                                    ),
-                                  ),
+                bottom: false,
+                child: SizedBox(
+                  height: 76,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: [
+                        const AppLogo(size: 48),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (var i = 0; i < entries.length; i++)
+                                _TopNavItem(
+                                  focusNode: _navNodes[i],
+                                  entry: entries[i],
+                                  destinations: widget.destinations,
+                                  selected:
+                                      entries[i].destinationIndex ==
+                                      widget.selectedIndex,
+                                  onTap: () => _activateNav(i, entries),
                                 ),
-                              ],
-                            )
-                          : const Center(child: AppLogo(size: 48)),
-                    ),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < widget.destinations.length; i++)
-                              _NavItem(
-                                focusNode: _navNodes[i],
-                                destination: widget.destinations[i],
-                                selected: i == widget.selectedIndex,
-                                expanded: _expanded,
-                                onFocusChange: _onSidebarFocus,
-                                onTap: () =>
-                                    context.go(widget.destinations[i].path),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 48),
+                      ],
                     ),
-                    if (widget.showMultiviewButton)
-                      _MultiviewButton(
-                        focusNode: _multiviewNode,
-                        liveCount: widget.liveCount,
-                        expanded: _expanded,
-                        onFocusChange: _onSidebarFocus,
-                      ),
-                    const SizedBox(height: 20),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -455,163 +436,75 @@ class _TvShellState extends State<_TvShell> {
   }
 }
 
-class _NavItem extends StatefulWidget {
-  const _NavItem({
+/// Icon-only top-bar destination. No text — just the icon, with a visible
+/// focus ring and a selected state, plus a Semantics label for accessibility.
+class _TopNavItem extends StatefulWidget {
+  const _TopNavItem({
     required this.focusNode,
-    required this.destination,
+    required this.entry,
+    required this.destinations,
     required this.selected,
-    required this.expanded,
-    required this.onFocusChange,
     required this.onTap,
   });
 
   final FocusNode focusNode;
-  final _Destination destination;
+  final _NavEntry entry;
+  final List<_Destination> destinations;
   final bool selected;
-  final bool expanded;
-  final ValueChanged<bool> onFocusChange;
   final VoidCallback onTap;
 
   @override
-  State<_NavItem> createState() => _NavItemState();
+  State<_TopNavItem> createState() => _TopNavItemState();
 }
 
-class _NavItemState extends State<_NavItem> {
-  // The InkWell's own focus overlay is effectively invisible in this
-  // theme, so the focused item draws its own ring — without it a remote
-  // user cannot tell which rail item is focused.
+class _TopNavItemState extends State<_TopNavItem> {
   bool _focused = false;
-
-  void _handleFocus(bool focused) {
-    if (_focused != focused) setState(() => _focused = focused);
-    widget.onFocusChange(focused);
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final destination = widget.destination;
-    final selected = widget.selected;
-    return Focus(
-      focusNode: widget.focusNode,
-      onFocusChange: _handleFocus,
-      child: Semantics(
-        selected: selected,
-        label: destination.label,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.expanded ? 16 : 0,
-              vertical: 14,
+    final entry = widget.entry;
+    final label = entry.multiview
+        ? 'Multiview'
+        : widget.destinations[entry.destinationIndex!].label;
+    final icon = entry.multiview
+        ? Icons.graphic_eq_rounded
+        : (widget.selected
+              ? widget.destinations[entry.destinationIndex!].selectedIcon
+              : widget.destinations[entry.destinationIndex!].icon);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Focus(
+        focusNode: widget.focusNode,
+        onFocusChange: (focused) {
+          if (_focused != focused) setState(() => _focused = focused);
+        },
+        child: Semantics(
+          selected: widget.selected,
+          label: label,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 58,
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _focused
+                    ? theme.colorScheme.onSurface.withValues(alpha: 0.20)
+                    : widget.selected
+                    ? theme.colorScheme.onSurface.withValues(alpha: 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+                border: _focused
+                    ? Border.all(color: Colors.white, width: 2.2)
+                    : widget.selected
+                    ? Border.all(color: theme.colorScheme.onSurface)
+                    : null,
+              ),
+              child: Icon(icon, size: 26),
             ),
-            alignment: widget.expanded
-                ? Alignment.centerLeft
-                : Alignment.center,
-            decoration: BoxDecoration(
-              color: _focused
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.18)
-                  : selected
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.10)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-              border: _focused
-                  ? Border.all(color: Colors.white, width: 1.8)
-                  : selected
-                  ? Border.all(color: theme.colorScheme.onSurface)
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: widget.expanded
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: [
-                Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 22,
-                ),
-                if (widget.expanded) ...[
-                  const SizedBox(width: 18),
-                  Flexible(
-                    child: Text(
-                      destination.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MultiviewButton extends StatefulWidget {
-  const _MultiviewButton({
-    required this.focusNode,
-    required this.liveCount,
-    required this.expanded,
-    required this.onFocusChange,
-  });
-
-  final FocusNode focusNode;
-  final int liveCount;
-  final bool expanded;
-  final ValueChanged<bool> onFocusChange;
-
-  @override
-  State<_MultiviewButton> createState() => _MultiviewButtonState();
-}
-
-class _MultiviewButtonState extends State<_MultiviewButton> {
-  // Driven by the OUTER node's onFocusChange (hasFocus, ancestor-
-  // inclusive). The previous overlayColor approach never fired: the
-  // shell focuses the outer node, so the inner button's own node never
-  // reported WidgetState.focused.
-  bool _focused = false;
-
-  void _handleFocus(bool focused) {
-    if (_focused != focused) setState(() => _focused = focused);
-    widget.onFocusChange(focused);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      focusNode: widget.focusNode,
-      onFocusChange: _handleFocus,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: OutlinedButton.icon(
-          onPressed: () => context.push('/multiview'),
-          icon: const Icon(Icons.grid_view_outlined, size: 20),
-          label: widget.expanded
-              ? const Text('Multiview')
-              : const SizedBox.shrink(),
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              vertical: 14,
-              horizontal: widget.expanded ? 12 : 4,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            side: BorderSide(
-              color: _focused ? Colors.white : Colors.white24,
-              width: _focused ? 2.5 : 1,
-            ),
-            backgroundColor: _focused ? Colors.white24 : null,
           ),
         ),
       ),

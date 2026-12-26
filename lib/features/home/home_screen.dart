@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/league_badges.dart';
@@ -383,34 +384,52 @@ class _FilterPillState extends State<_FilterPill> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selected = widget.selected;
+    // One focus node with explicit key activation: previously the outer Focus
+    // and the InkWell's inner node were separate, so TV D-pad could highlight
+    // a pill while Enter/Select had no onTap action in its ancestor chain.
     return Focus(
+      focusNode: _node,
       onFocusChange: _handleFocus,
-      child: InkWell(
-        focusNode: _node,
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: _focused || selected
-                  ? theme.colorScheme.onSurface
-                  : theme.dividerColor,
-              width: _focused ? 3 : (selected ? 1.8 : 1),
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (event.logicalKey == LogicalKeyboardKey.select ||
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.space) {
+          widget.onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: widget.label,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: _focused || selected
+                    ? theme.colorScheme.onSurface
+                    : theme.dividerColor,
+                width: _focused ? 3 : (selected ? 1.8 : 1),
+              ),
             ),
-          ),
-          child: Text(
-            widget.label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: selected || _focused
-                  ? FontWeight.w800
-                  : FontWeight.w600,
-              color: (selected || _focused)
-                  ? theme.colorScheme.onSurface
-                  : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+            child: Text(
+              widget.label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: selected || _focused
+                    ? FontWeight.w800
+                    : FontWeight.w600,
+                color: (selected || _focused)
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
             ),
           ),
         ),

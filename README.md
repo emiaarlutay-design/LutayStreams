@@ -5,7 +5,7 @@
 A **free, ad-free, monochrome sports aggregator** built with Flutter. One codebase targets Android TV, Android, iOS and (via community toolchains) tvOS and Tizen OS. It combines live fixtures, a multi-source player with source switching, IPTV-to-event channel matching, and up-to-four-way Multiview — with zero movie content and zero advertisements.
 
 <p align="center">
-  <img width="380" alt="LutayStreams logo" src="https://github.com/user-attachments/assets/d764ea1e-aa04-495e-b237-2393bd237883" />
+  <img width="380" alt="LutayStreams logo" src="https://raw.githubusercontent.com/emiaarlutay-design/LutayStreams/main/assets/images/app_icon.png" />
 </p>
 
 ## Preview

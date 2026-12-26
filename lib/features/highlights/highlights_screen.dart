@@ -66,17 +66,17 @@ class HighlightsScreen extends ConsumerWidget {
           }
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(highlightsProvider),
-            child: GridView.builder(
-              padding: const EdgeInsets.all(10),
-              itemCount: items.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.45,
-              ),
-              itemBuilder: (context, index) =>
-                  _HighlightTile(item: items[index]),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 600;
+                return GridView.builder(
+                  padding: EdgeInsets.all(compact ? 12 : 10),
+                  itemCount: items.length,
+                  gridDelegate: _gridDelegate(constraints.maxWidth),
+                  itemBuilder: (context, index) =>
+                      _HighlightTile(item: items[index], largeText: compact),
+                );
+              },
             ),
           );
         },
@@ -85,36 +85,69 @@ class HighlightsScreen extends ConsumerWidget {
   }
 }
 
+/// Phone gets two large, readable cards per row (fewer, bigger highlights);
+/// wider screens and TV keep a denser 3–4 column grid.
+SliverGridDelegateWithFixedCrossAxisCount _gridDelegate(double maxWidth) {
+  if (maxWidth < 600) {
+    return const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.05,
+    );
+  }
+  if (maxWidth < 1100) {
+    return const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 1.35,
+    );
+  }
+  return const SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: 4,
+    crossAxisSpacing: 10,
+    mainAxisSpacing: 10,
+    childAspectRatio: 1.45,
+  );
+}
+
 class _HighlightGridSkeleton extends StatelessWidget {
   const _HighlightGridSkeleton();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GridView.count(
-      crossAxisCount: 3,
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 1.45,
-      padding: const EdgeInsets.all(10),
-      children: List.generate(9, (index) {
-        return Card(
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 600;
+        return GridView.count(
+          crossAxisCount: compact ? 2 : (constraints.maxWidth >= 1100 ? 4 : 3),
+          crossAxisSpacing: compact ? 12 : 10,
+          mainAxisSpacing: compact ? 12 : 10,
+          childAspectRatio: compact ? 1.05 : 1.4,
+          padding: EdgeInsets.all(compact ? 12 : 10),
+          children: List.generate(compact ? 6 : 9, (index) {
+            return Card(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            );
+          }),
         );
-      }),
+      },
     );
   }
 }
 
 class _HighlightTile extends ConsumerStatefulWidget {
-  const _HighlightTile({required this.item});
+  const _HighlightTile({required this.item, this.largeText = false});
 
   final HighlightItem item;
+  final bool largeText;
 
   @override
   ConsumerState<_HighlightTile> createState() => _HighlightTileState();
@@ -248,18 +281,20 @@ class _HighlightTileState extends ConsumerState<_HighlightTile> {
                                 color: Colors.white54,
                               ),
                             ),
-                          const Center(
+                          Center(
                             child: Icon(
                               Icons.play_circle_outline,
                               color: Colors.white,
-                              size: 30,
+                              size: widget.largeText ? 38 : 30,
                             ),
                           ),
                         ],
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(7, 5, 7, 6),
+                      padding: widget.largeText
+                          ? const EdgeInsets.fromLTRB(10, 7, 10, 8)
+                          : const EdgeInsets.fromLTRB(7, 5, 7, 6),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -269,7 +304,7 @@ class _HighlightTileState extends ConsumerState<_HighlightTile> {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                              fontSize: widget.largeText ? 14 : 12,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -282,7 +317,7 @@ class _HighlightTileState extends ConsumerState<_HighlightTile> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 10,
+                              fontSize: widget.largeText ? 11 : 10,
                             ),
                           ),
                         ],

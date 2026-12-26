@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/models/sport_event.dart';
 import 'network_avatar.dart';
@@ -54,11 +55,21 @@ class _LeagueCircleState extends State<LeagueCircle> {
       selected: widget.selected,
       label: '${widget.label}, ${widget.count} events',
       child: Focus(
+        focusNode: _node,
         onFocusChange: _handleFocus,
-        child: InkWell(
-          focusNode: _node,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          if (event.logicalKey == LogicalKeyboardKey.select ||
+              event.logicalKey == LogicalKeyboardKey.enter ||
+              event.logicalKey == LogicalKeyboardKey.space) {
+            widget.onTap();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(30),
+          behavior: HitTestBehavior.opaque,
           child: SizedBox(
             width: 74,
             child: Column(

@@ -744,9 +744,33 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   void _autoHideControls() {
-    if (!mounted || !_controlsVisible) return;
+    if (!mounted || !_controlsVisible || _initializing) return;
     setState(() => _controlsVisible = false);
     _focusNode.requestFocus();
+  }
+
+  /// Any tap on the player surface (video, loading throbber, or empty space
+  /// around it) must reveal the chrome so the user can switch source or exit.
+  /// Because the video is a native texture/platform view (UiKitView on iOS),
+  /// a GestureDetector with the default deferToChild behaviour only sees taps
+  /// that hit a Flutter child — everything else was swallowed. An opaque
+  /// full-screen hit layer above the video catches all of them.
+  void _handleSurfaceTap() {
+    final backend = _backend;
+    final loading =
+        _initializing || (backend != null && !backend.isInitialized);
+    if (loading) {
+      // Keep the chrome reachable while a source is loading/buffering.
+      _revealControls();
+      return;
+    }
+    if (_controlsVisible) {
+      _controlsIdleTimer?.cancel();
+      setState(() => _controlsVisible = false);
+      _focusNode.requestFocus();
+    } else {
+      _revealControls();
+    }
   }
 
   /// BACK leaves the player immediately (back to stream selection).
@@ -1019,15 +1043,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
             }
           },
           child: GestureDetector(
-            onTap: () {
-              if (_controlsVisible) {
-                _controlsIdleTimer?.cancel();
-                setState(() => _controlsVisible = false);
-                _focusNode.requestFocus();
-              } else {
-                _revealControls();
-              }
-            },
+            behavior: HitTestBehavior.opaque,
+            onTap: _handleSurfaceTap,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -1039,17 +1056,21 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     child: CircularProgressIndicator(color: Colors.white),
                   )
                 else
-                  _ErrorPlaceholder(
-                    message: _error ?? 'This source could not be opened.',
-                    onRetry: () => _open(_index),
-                    onNext: _index < _streams.length - 1
-                        ? _nextSourceManually
-                        : null,
+                  const SizedBox.shrink(),
+                // Sits above the native view and spinner, below the controls
+                // and error buttons, so taps anywhere on the surface register.
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _handleSurfaceTap,
                   ),
-                if (_error != null && initialized)
+                ),
+                if (_error != null && !_initializing)
                   Positioned.fill(
                     child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.88),
+                      color: Colors.black.withValues(
+                        alpha: initialized ? 0.88 : 1.0,
+                      ),
                       child: _ErrorPlaceholder(
                         message: _error!,
                         onRetry: () => _open(_index),
