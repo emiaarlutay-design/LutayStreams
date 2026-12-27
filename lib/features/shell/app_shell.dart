@@ -279,6 +279,19 @@ class _TvShellState extends State<_TvShell> {
   /// Home's status pills (All / Live / Today / Upcoming) are focusable
   /// descendants labelled 'filter-pill'. Reaching them via UP from the top
   /// of the card grid is what makes them selectable with a TV remote.
+  /// True when [primary] is the highest visible focusable node in the content
+  /// area, so a further UP press must leave the routed page for the top bar.
+  bool _isTopmostInContent(FocusNode primary) {
+    final myTop = primary.rect.top;
+    for (final descendant in _contentNode.descendants) {
+      if (descendant == primary || !descendant.canRequestFocus) continue;
+      final rect = descendant.rect;
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (rect.top < myTop - 4) return false;
+    }
+    return true;
+  }
+
   bool _focusFilterPill() {
     for (final descendant in _contentNode.descendants) {
       if (descendant.canRequestFocus &&
@@ -352,12 +365,10 @@ class _TvShellState extends State<_TvShell> {
         _focusNav(_selectedNavIndex(entries), entries);
         return KeyEventResult.handled;
       }
-      final contentRect = _contentNode.rect;
-      final rect = primary == _contentNode ? null : primary.rect;
-      final atTopEdge =
-          primary == _contentNode ||
-          (rect != null && rect.top - contentRect.top < 56);
-      if (atTopEdge) {
+      // Hand off to the top bar when there is no focusable content above the
+      // current node (not a fixed pixel threshold — Settings' section cards
+      // put the first control ~60px below the content edge, which trapped UP).
+      if (primary == _contentNode || _isTopmostInContent(primary)) {
         // On Home, UP from the first card row lands on the status filter
         // pills so Live / Today / Upcoming are reachable and selectable.
         if (_focusFilterPill()) return KeyEventResult.handled;

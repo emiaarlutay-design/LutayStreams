@@ -6,6 +6,7 @@ import 'package:lutaystreams/core/di/providers.dart';
 import 'package:lutaystreams/data/models/sport_event.dart';
 import 'package:lutaystreams/domain/providers.dart';
 import 'package:lutaystreams/features/home/home_screen.dart';
+import 'package:lutaystreams/features/settings/settings_screen.dart';
 import 'package:lutaystreams/features/shell/app_shell.dart';
 import 'package:lutaystreams/shared/widgets/app_logo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,5 +105,60 @@ void main() {
     // TV refresh button sits at the horizontal centre of the screen.
     final refresh = tester.getCenter(find.byTooltip('Refresh'));
     expect((refresh.dx - 800).abs(), lessThan(24));
+  });
+
+  testWidgets('UP from the top of Settings returns to the top navigation bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = await makeContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: AppShell(currentPath: '/settings', child: SettingsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final firstSwitch = find.byType(SwitchListTile).first;
+    expect(firstSwitch, findsOneWidget);
+    // InkWell's Focus creates its node internally, so read it off the State.
+    FocusNode? switchFocus;
+    void findFocus(Element element) {
+      if (switchFocus != null) return;
+      if (element is StatefulElement && element.widget is Focus) {
+        final node = (element.state as dynamic).focusNode as FocusNode?;
+        if (node != null) {
+          switchFocus = node;
+          return;
+        }
+      }
+      element.visitChildren(findFocus);
+    }
+
+    findFocus(tester.element(firstSwitch));
+    expect(
+      switchFocus,
+      isNotNull,
+      reason: 'first SwitchListTile has a FocusNode',
+    );
+    switchFocus!.requestFocus();
+    await tester.pump();
+    final before = FocusManager.instance.primaryFocus;
+    expect(before, switchFocus);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    final after = FocusManager.instance.primaryFocus;
+    expect(
+      after?.debugLabel?.startsWith('tv-nav-') ?? false,
+      isTrue,
+      reason: 'UP from the top of Settings must reach the top nav bar',
+    );
   });
 }
