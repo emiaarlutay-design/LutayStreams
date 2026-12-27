@@ -58,8 +58,8 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           _Section(
-            title: 'Sidebar Manager',
-            icon: Icons.view_sidebar_outlined,
+            title: 'Navigation Bar Manager',
+            icon: Icons.navigation_outlined,
             children: [
               SwitchListTile(
                 title: const Text('FPL Mini-League'),
@@ -100,7 +100,9 @@ class SettingsScreen extends ConsumerWidget {
               ),
               SwitchListTile(
                 title: const Text('Multiview'),
-                subtitle: const Text('Adds a Multiview button to the sidebar.'),
+                subtitle: const Text(
+                  'Adds a Multiview button to the navigation bar.',
+                ),
                 value: settings.multiviewEnabled,
                 onChanged: (value) => controller.patch(
                   (s) => s.copyWith(multiviewEnabled: value),

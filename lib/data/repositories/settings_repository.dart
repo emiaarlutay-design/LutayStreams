@@ -81,7 +81,7 @@ class SettingsRepository {
       forceTvLayout: _prefs.getBool('${_prefix}forceTvLayout') ?? false,
       fplEnabled: _prefs.getBool('${_prefix}fplEnabled') ?? false,
       fplLeagueCode: _prefs.getString('${_prefix}fplLeagueCode') ?? '',
-      // Highlights and the Multiview sidebar button start enabled; installs
+      // Highlights and the Multiview navigation button start enabled; installs
       // saved under older defaults versions are switched on once.
       highlightsEnabled: version >= 9
           ? (_prefs.getBool('${_prefix}highlightsEnabled') ?? true)
