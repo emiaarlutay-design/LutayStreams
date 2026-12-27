@@ -92,7 +92,7 @@ class StreamResolutionService {
     'sportzx2',
     'crexify',
     'geesports',
-    'cricz74',
+    'aksports',
   };
 
   /// Providers whose playlist URLs are signed/short-lived and must be minted
@@ -289,7 +289,7 @@ class StreamResolutionService {
         case 'sportzx2':
         case 'crexify':
         case 'geesports':
-        case 'cricz74':
+        case 'aksports':
           final resolved = await sportify.resolve(source);
           if (resolved == null) lastError = sportify.lastError;
           return _rememberOptional(source, resolved);

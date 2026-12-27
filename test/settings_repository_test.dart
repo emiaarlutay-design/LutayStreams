@@ -53,8 +53,8 @@ void main() {
       'ppvst',
       'scorezone',
       'streamfree',
-      'aksports',
       'damitv',
+      'cricz74',
     ];
     final registered = SourceRegistry.eventSources
         .map((source) => source.id)
@@ -65,7 +65,7 @@ void main() {
       expect(const AppSettings().enabledSourceIds, isNot(contains(id)));
     }
     // Restored providers must be registered and enabled by default.
-    for (final id in <String>['dudetv', 'crexify', 'geesports', 'cricz74']) {
+    for (final id in <String>['dudetv', 'crexify', 'geesports', 'aksports']) {
       expect(SourceRegistry.find(id), isNotNull);
       expect(const AppSettings().enabledSourceIds, contains(id));
     }
@@ -106,7 +106,7 @@ void main() {
       'sportzx2',
       'crexify',
       'geesports',
-      'cricz74',
+      'aksports',
     });
   });
 

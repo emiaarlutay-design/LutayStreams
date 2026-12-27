@@ -194,11 +194,11 @@ abstract final class EventAggregationService {
     'livxow': 90,
     'crexify': 85,
     'playfy': 80,
-    'cricz74': 75,
     'playztv': 70,
     'cricify': 65,
     'sportzx2': 50,
     'geesports': 40,
+    'aksports': 35,
     'ak47': 30,
   };
 

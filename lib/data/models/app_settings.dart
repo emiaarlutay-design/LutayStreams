@@ -16,7 +16,7 @@ class AppSettings extends Equatable {
       'sportzx2',
       'crexify',
       'geesports',
-      'cricz74',
+      'aksports',
     },
     this.hideScores = false,
     this.autoPlayBest = false,

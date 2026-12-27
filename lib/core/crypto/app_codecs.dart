@@ -323,4 +323,22 @@ abstract final class AppCodecs {
       () => SportifyCrypto.skTechDecrypt(token),
     ]);
   }
+
+  /// AK47Sports cascade (w7.d): native decode2 with cert-derived key
+  /// (az1sUE8zNnNUVXpN, IV dz00QVhsNmZZU0Fw) first, Java AES fallback.
+  /// JSON-gated like the app: first decoder producing JSON wins.
+  static String aksportsDecrypt(String token) => _cascade(<String Function()>[
+    () => _nativeDecode2(
+      token,
+      '98b7f4eeb9cfc4f723d1d1fc2b210d07254e714db29f9069ccc4d4eac3b794f9',
+      'dz00QVhsNmZZU0Fw',
+    ),
+    () => _strictUtf8(
+      _aesCbc(
+        _b64d(token.trim()),
+        utf8.encode('l9K5bT5xC1wP7pK1'),
+        utf8.encode('k5K4nN7oU8hL6l19'),
+      ),
+    ),
+  ]);
 }

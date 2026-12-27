@@ -117,10 +117,11 @@ final class SportifySpecs {
       description:
           'Three-variant AES cascade (Px / substitution / plain) catalogue.',
       docsUrl: 'https://github.com/harsh-found/sportify-api',
-      defaultBase: 'https://adb13882.shop',
+      defaultBase: 'https://adsaddaa.shop',
       fallbackBases: const <String>[
-        'https://tourniquest.site',
-        'https://pabbdyzone.shop',
+        'https://new-heylookme.shop',
+        'https://heylookme.shop',
+        'https://image28228.shop',
       ],
       userAgent: _dalvik,
       eventPath: 'events.txt',
@@ -243,20 +244,26 @@ final class SportifySpecs {
       wrapperKey: 'event',
     ),
     SportifySpec(
-      id: 'cricz74',
-      displayName: 'CricZ TV',
+      id: 'aksports',
+      displayName: 'AK47 Sports',
       description:
-          'CricZ TV v7.4 native-template catalogue (shares the LivXow '
-          'backend; live token format migrated, decode may fail).',
-      docsUrl: 'https://cricz.org/',
-      defaultBase: 'https://sueugeuisjetegejeid.shop',
-      fallbackBases: const <String>['https://hshshebegge.store'],
+          'AK47Sports v1.6 native/Java cascade catalogue (Firebase RC host).',
+      docsUrl: 'https://www.ak47sports.pro/',
+      defaultBase: 'https://hellobansnsnbu1.xyz',
+      fallbackBases: const <String>['https://zerohazaarop.store'],
       userAgent: _okHttp,
       eventPath: 'events.txt',
-      scheme: 'cricz74://',
-      decrypt: AppCodecs.livxowNativeDecrypt,
-      pathResolver: (id) => _pathLike(id.replaceFirst('cricz74://', '')),
+      scheme: 'aksports://',
+      decrypt: AppCodecs.aksportsDecrypt,
+      pathResolver: (id) => _pathLike(id.replaceFirst('aksports://', '')),
       wrapperKey: 'event',
+      firebaseUrl:
+          'https://firebaseremoteconfig.googleapis.com/v1/projects/'
+          '987682933046/namespaces/firebase:fetch?key='
+          'AIzaSyCOhPo6X5o8517oC_tFtH_L8ka3ElacTu0',
+      appId: '1:987682933046:android:b0d2f52255416b34cb0b97',
+      instanceId: 'aksports_node',
+      configKeys: const <String>['api_url'],
     ),
   ];
 

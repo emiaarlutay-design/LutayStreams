@@ -278,7 +278,7 @@ void main() {
       'sportzx2',
       'crexify',
       'geesports',
-      'cricz74',
+      'aksports',
     });
   });
 }

@@ -116,12 +116,12 @@ abstract final class SourceRegistry {
       docsUrl: 'https://www.geesports.xyz/',
     ),
     SourceDescriptor(
-      id: 'cricz74',
-      displayName: 'CricZ TV',
-      description: 'CricZ TV v7.4 catalogue (shares the LivXow backend).',
+      id: 'aksports',
+      displayName: 'AK47 Sports',
+      description: 'AK47Sports native/Java cascade catalogue (Firebase RC).',
       role: SourceRole.streams,
       enabledByDefault: true,
-      docsUrl: 'https://cricz.org/',
+      docsUrl: 'https://www.ak47sports.pro/',
     ),
   ];
 

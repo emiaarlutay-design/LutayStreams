@@ -20,7 +20,7 @@ class SettingsRepository {
   final SharedPreferences _prefs;
   static const _prefix = 'settings.';
   static const _sourceDefaultsVersionKey = '${_prefix}sourceDefaultsVersion';
-  static const int _currentSourceDefaultsVersion = 9;
+  static const int _currentSourceDefaultsVersion = 10;
 
   /// Sources removed from the app. Purged from persisted settings so old
   /// installs cannot keep stale toggles for providers that no longer exist.
@@ -39,8 +39,8 @@ class SettingsRepository {
     'devgaminger',
     'drewlive',
     'sportsbite',
-    'aksports',
     'damitv',
+    'cricz74',
   };
 
   static const Set<String> _newSources = <String>{
@@ -55,7 +55,7 @@ class SettingsRepository {
     'sportzx2',
     'crexify',
     'geesports',
-    'cricz74',
+    'aksports',
   };
 
   AppSettings load() {

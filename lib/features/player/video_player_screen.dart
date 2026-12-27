@@ -254,7 +254,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     'sportzx2' ||
                     'crexify' ||
                     'geesports' ||
-                    'cricz74' => 22,
+                    'aksports' => 22,
                     _ => 12,
                   },
                 ),
