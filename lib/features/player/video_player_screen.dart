@@ -1042,50 +1042,57 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 return KeyEventResult.ignored;
             }
           },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _handleSurfaceTap,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Fill the entire screen: no letterboxing, no black side bars.
-                if (initialized)
-                  _cachedView ??= backend!.buildView()
-                else if (_initializing)
-                  const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
-                  )
-                else
-                  const SizedBox.shrink(),
-                // Sits above the native view and spinner, below the controls
-                // and error buttons, so taps anywhere on the surface register.
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _handleSurfaceTap,
-                  ),
-                ),
-                if (_error != null && !_initializing)
+          child: Listener(
+            // A drag/swipe on the video surface counts as activity too, so
+            // the controls come back on mobile instead of them staying hidden.
+            onPointerMove: (_) {
+              if (!_controlsVisible) _revealControls();
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _handleSurfaceTap,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Fill the entire screen: no letterboxing, no black side bars.
+                  if (initialized)
+                    _cachedView ??= backend!.buildView()
+                  else if (_initializing)
+                    const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  // Sits above the native view and spinner, below the controls
+                  // and error buttons, so taps anywhere on the surface register.
                   Positioned.fill(
-                    child: ColoredBox(
-                      color: Colors.black.withValues(
-                        alpha: initialized ? 0.88 : 1.0,
-                      ),
-                      child: _ErrorPlaceholder(
-                        message: _error!,
-                        onRetry: () => _open(_index),
-                        onNext: _index < _streams.length - 1
-                            ? _nextSourceManually
-                            : null,
-                      ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _handleSurfaceTap,
                     ),
                   ),
-                if (_controlsVisible) ...[
-                  _topBar(source),
-                  _sourceChips(),
-                  _bottomControls(backend),
+                  if (_error != null && !_initializing)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: Colors.black.withValues(
+                          alpha: initialized ? 0.88 : 1.0,
+                        ),
+                        child: _ErrorPlaceholder(
+                          message: _error!,
+                          onRetry: () => _open(_index),
+                          onNext: _index < _streams.length - 1
+                              ? _nextSourceManually
+                              : null,
+                        ),
+                      ),
+                    ),
+                  if (_controlsVisible) ...[
+                    _topBar(source),
+                    _sourceChips(),
+                    _bottomControls(backend),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -1194,62 +1201,76 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         // lands — with the lazy list, off-screen chips had no widget and
         // focus silently died at the cache edge. Source counts are tens,
         // so building all chips up front is cheap.
-        child: SingleChildScrollView(
-          controller: _chipsScroll,
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              for (var index = 0; index < _streams.length; index++) ...[
-                if (index > 0) const SizedBox(width: 8),
-                Builder(
-                  builder: (context) {
-                    _chipContexts[index] = context;
-                    final item = _streams[index];
-                    final selected = index == _index;
-                    final node = _chipNode(index);
-                    return ListenableBuilder(
-                      listenable: node,
-                      builder: (context, _) {
-                        final focused = node.hasFocus;
-                        return InkWell(
-                          focusNode: node,
-                          focusColor: Colors.white38,
-                          onTap: () => _open(index),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(10),
-                              border: focused
-                                  ? Border.all(color: Colors.white, width: 3)
-                                  : selected
-                                  ? Border.all(color: Colors.white, width: 1.4)
-                                  : null,
-                            ),
-                            child: Text(
-                              item.name,
-                              style: TextStyle(
-                                color: Colors.white.withValues(
-                                  alpha: selected ? 1 : 0.75,
+        // Scrolling through stream chips is active input: re-arm the 3s
+        // auto-hide so the controls don't vanish mid-swipe on mobile.
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification is ScrollStartNotification ||
+                notification is ScrollUpdateNotification) {
+              _revealControls();
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: _chipsScroll,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                for (var index = 0; index < _streams.length; index++) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Builder(
+                    builder: (context) {
+                      _chipContexts[index] = context;
+                      final item = _streams[index];
+                      final selected = index == _index;
+                      final node = _chipNode(index);
+                      return ListenableBuilder(
+                        listenable: node,
+                        builder: (context, _) {
+                          final focused = node.hasFocus;
+                          return InkWell(
+                            focusNode: node,
+                            focusColor: Colors.white38,
+                            onTap: () => _open(index),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black54,
+                                borderRadius: BorderRadius.circular(10),
+                                border: focused
+                                    ? Border.all(color: Colors.white, width: 3)
+                                    : selected
+                                    ? Border.all(
+                                        color: Colors.white,
+                                        width: 1.4,
+                                      )
+                                    : null,
+                              ),
+                              child: Text(
+                                item.name,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(
+                                    alpha: selected ? 1 : 0.75,
+                                  ),
+                                  fontSize: 11,
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
                                 ),
-                                fontSize: 11,
-                                fontWeight: selected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
