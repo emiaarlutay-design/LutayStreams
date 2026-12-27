@@ -7,7 +7,6 @@ import '../../core/platform/platform_detector.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../domain/providers.dart';
 import '../../shared/widgets/app_loading_screen.dart';
-import '../../shared/widgets/app_logo.dart';
 
 class _Destination {
   const _Destination(this.path, this.label, this.icon, this.selectedIcon);
@@ -398,28 +397,24 @@ class _TvShellState extends State<_TvShell> {
                   height: 76,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
+                    // Icons spread evenly across the whole top width; no extra
+                    // logo row. Only the active section shows its name.
                     child: Row(
                       children: [
-                        const AppLogo(size: 48),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              for (var i = 0; i < entries.length; i++)
-                                _TopNavItem(
-                                  focusNode: _navNodes[i],
-                                  entry: entries[i],
-                                  destinations: widget.destinations,
-                                  selected:
-                                      entries[i].destinationIndex ==
-                                      widget.selectedIndex,
-                                  onTap: () => _activateNav(i, entries),
-                                ),
-                            ],
+                        for (var i = 0; i < entries.length; i++)
+                          Expanded(
+                            child: Center(
+                              child: _TopNavItem(
+                                focusNode: _navNodes[i],
+                                entry: entries[i],
+                                destinations: widget.destinations,
+                                selected:
+                                    entries[i].destinationIndex ==
+                                    widget.selectedIndex,
+                                onTap: () => _activateNav(i, entries),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 48),
                       ],
                     ),
                   ),
@@ -436,8 +431,8 @@ class _TvShellState extends State<_TvShell> {
   }
 }
 
-/// Icon-only top-bar destination. No text — just the icon, with a visible
-/// focus ring and a selected state, plus a Semantics label for accessibility.
+/// Top-bar destination: icon-only when inactive (and always for Multiview),
+/// with the section name beside the icon only while that section is active.
 class _TopNavItem extends StatefulWidget {
   const _TopNavItem({
     required this.focusNode,
@@ -472,6 +467,7 @@ class _TopNavItemState extends State<_TopNavItem> {
         : (widget.selected
               ? widget.destinations[entry.destinationIndex!].selectedIcon
               : widget.destinations[entry.destinationIndex!].icon);
+    final showLabel = widget.selected && !entry.multiview;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Focus(
@@ -487,7 +483,6 @@ class _TopNavItemState extends State<_TopNavItem> {
             borderRadius: BorderRadius.circular(14),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              width: 58,
               height: 54,
               alignment: Alignment.center,
               decoration: BoxDecoration(
@@ -503,7 +498,23 @@ class _TopNavItemState extends State<_TopNavItem> {
                     ? Border.all(color: theme.colorScheme.onSurface)
                     : null,
               ),
-              child: Icon(icon, size: 26),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 26),
+                  if (showLabel) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

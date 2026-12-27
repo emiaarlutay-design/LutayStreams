@@ -38,7 +38,9 @@ void main() {
     );
   }
 
-  testWidgets('TV shell uses an icon-only top navigation bar', (tester) async {
+  testWidgets('TV top bar spreads icons and labels only the active section', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -55,14 +57,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(AppLogo), findsOneWidget);
+    // The extra logo is gone; nav icons spread across the full top width.
+    expect(find.byType(AppLogo), findsNothing);
     final navNodes = tester
         .widgetList<Focus>(find.byType(Focus))
         .where((w) => w.focusNode?.debugLabel?.startsWith('tv-nav-') ?? false)
         .toList();
     expect(navNodes.length, greaterThanOrEqualTo(4));
-    // No visible destination labels in the top bar.
-    expect(find.text('Home'), findsNothing);
+    // Only the active section shows its name; inactive ones stay icon-only.
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Highlights'), findsNothing);
     expect(find.text('Settings'), findsNothing);
   });
@@ -97,5 +100,9 @@ void main() {
     await tester.pump();
 
     expect(container.read(homeStatusFilterProvider), HomeStatusFilter.live);
+
+    // TV refresh button sits at the horizontal centre of the screen.
+    final refresh = tester.getCenter(find.byTooltip('Refresh'));
+    expect((refresh.dx - 800).abs(), lessThan(24));
   });
 }

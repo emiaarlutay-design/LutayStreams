@@ -34,16 +34,31 @@ class HighlightsScreen extends ConsumerWidget {
     }
 
     final highlights = ref.watch(highlightsProvider);
+    final forceTv = ref.watch(
+      settingsProvider.select((settings) => settings.forceTvLayout),
+    );
+    final isWide = MediaQuery.sizeOf(context).shortestSide >= 480 || forceTv;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Highlights'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_outlined),
-            onPressed: () => ref.invalidate(highlightsProvider),
-          ),
-        ],
+        centerTitle: isWide,
+        title: isWide
+            ? Center(
+                child: IconButton(
+                  tooltip: 'Refresh',
+                  icon: const Icon(Icons.refresh_outlined),
+                  onPressed: () => ref.invalidate(highlightsProvider),
+                ),
+              )
+            : const Text('Highlights'),
+        actions: isWide
+            ? const <Widget>[]
+            : [
+                IconButton(
+                  tooltip: 'Refresh',
+                  icon: const Icon(Icons.refresh_outlined),
+                  onPressed: () => ref.invalidate(highlightsProvider),
+                ),
+              ],
       ),
       body: highlights.when(
         loading: () => const _HighlightGridSkeleton(),
