@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 
 enum StreamKind { hls, dash, mp4, flv, embed, iptv }
 
@@ -115,10 +116,17 @@ class StreamSource extends Equatable {
   // Embeds are listed and resolved when opened; only blank URLs are useless.
   bool get isPlayable => hasUrl;
 
+  bool get isDash => kind == StreamKind.dash;
+
+  /// DASH (including ClearKey) is only supported by Android's Media3 backend;
+  /// iOS's AVPlayer path cannot play it, so DASH is excluded there while all
+  /// HLS streams remain available.
+  bool get isSupportedOnDevice =>
+      hasUrl && (!isDash || defaultTargetPlatform != TargetPlatform.iOS);
+
   bool canPlayOn({required bool supportsWebView}) =>
-      hasUrl &&
+      isSupportedOnDevice &&
       (!requiresDrm || hasClearKey) &&
-      (kind != StreamKind.dash || !requiresDrm || hasClearKey) &&
       (supportsWebView || !isEmbed);
 
   StreamSource copyWith({

@@ -94,7 +94,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _streams = widget.args.streams
         .where(
           (stream) =>
-              stream.isPlayable &&
+              stream.isSupportedOnDevice &&
               (!stream.requiresDrm || stream.hasClearKey) &&
               !resolver.isSuppressed(stream),
         )

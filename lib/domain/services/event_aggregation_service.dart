@@ -210,7 +210,8 @@ abstract final class EventAggregationService {
     // Embeds are now listed and resolved on open, so only a small nudge is
     // needed instead of burying them below every direct source.
     if (source.isEmbed) score -= 5;
-    if ((source.requiresDrm && !source.hasClearKey) || !source.hasUrl) {
+    if ((source.requiresDrm && !source.hasClearKey) ||
+        !source.isSupportedOnDevice) {
       score -= 1000;
     }
     return score;

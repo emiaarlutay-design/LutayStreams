@@ -27,7 +27,7 @@ final resolvedStreamsProvider =
         return EventAggregationService.rankStreams(
           resolved.where(
             (stream) =>
-                stream.isPlayable &&
+                stream.isSupportedOnDevice &&
                 (!stream.requiresDrm || stream.hasClearKey),
           ),
         );
@@ -36,7 +36,7 @@ final resolvedStreamsProvider =
         return EventAggregationService.rankStreams(
           event.streams.where(
             (stream) =>
-                stream.isPlayable &&
+                stream.isSupportedOnDevice &&
                 (!stream.requiresDrm || stream.hasClearKey),
           ),
         );

@@ -155,7 +155,7 @@ class StreamResolutionService {
       }),
     );
     return resolved
-        .where((source) => !isSuppressed(source))
+        .where((source) => source.isSupportedOnDevice && !isSuppressed(source))
         .toList(growable: false);
   }
 

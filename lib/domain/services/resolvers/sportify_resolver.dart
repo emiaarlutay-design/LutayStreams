@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/stream_header_parser.dart';
 import '../../../data/models/stream_source.dart';
@@ -247,7 +249,11 @@ class SportifyResolver {
             lower.contains('.mpd') &&
             api.isNotEmpty &&
             (StreamHeaderParser.isDrmType(itemType) || api.contains(':'));
-        if (isDash && !isClearKeyDash) continue;
+        // iOS cannot play DASH (even ClearKey); Android keeps ClearKey DASH.
+        if (isDash &&
+            (defaultTargetPlatform == TargetPlatform.iOS || !isClearKeyDash)) {
+          continue;
+        }
         // Placeholder values in upstream feeds ("no_link", "Ok", "null")
         // must never become playable-looking URLs.
         if (!_validLink(link)) {
