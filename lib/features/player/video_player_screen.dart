@@ -1042,57 +1042,54 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 return KeyEventResult.ignored;
             }
           },
-          child: Listener(
-            // A drag/swipe on the video surface counts as activity too, so
-            // the controls come back on mobile instead of them staying hidden.
-            onPointerMove: (_) {
-              if (!_controlsVisible) _revealControls();
-            },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _handleSurfaceTap,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fill the entire screen: no letterboxing, no black side bars.
-                  if (initialized)
-                    _cachedView ??= backend!.buildView()
-                  else if (_initializing)
-                    const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  // Sits above the native view and spinner, below the controls
-                  // and error buttons, so taps anywhere on the surface register.
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _handleSurfaceTap,
-                    ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _handleSurfaceTap,
+            // A drag on the video surface counts as activity, but only after
+            // touch slop (onPanUpdate) — a tap stays a tap and cannot race
+            // with tap-to-reveal to make the controls flicker.
+            onPanUpdate: (_) => _revealControls(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Fill the entire screen: no letterboxing, no black side bars.
+                if (initialized)
+                  _cachedView ??= backend!.buildView()
+                else if (_initializing)
+                  const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  )
+                else
+                  const SizedBox.shrink(),
+                // Sits above the native view and spinner, below the controls
+                // and error buttons, so taps anywhere on the surface register.
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _handleSurfaceTap,
                   ),
-                  if (_error != null && !_initializing)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Colors.black.withValues(
-                          alpha: initialized ? 0.88 : 1.0,
-                        ),
-                        child: _ErrorPlaceholder(
-                          message: _error!,
-                          onRetry: () => _open(_index),
-                          onNext: _index < _streams.length - 1
-                              ? _nextSourceManually
-                              : null,
-                        ),
+                ),
+                if (_error != null && !_initializing)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.black.withValues(
+                        alpha: initialized ? 0.88 : 1.0,
+                      ),
+                      child: _ErrorPlaceholder(
+                        message: _error!,
+                        onRetry: () => _open(_index),
+                        onNext: _index < _streams.length - 1
+                            ? _nextSourceManually
+                            : null,
                       ),
                     ),
-                  if (_controlsVisible) ...[
-                    _topBar(source),
-                    _sourceChips(),
-                    _bottomControls(backend),
-                  ],
+                  ),
+                if (_controlsVisible) ...[
+                  _topBar(source),
+                  _sourceChips(),
+                  _bottomControls(backend),
                 ],
-              ),
+              ],
             ),
           ),
         ),
