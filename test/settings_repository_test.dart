@@ -55,6 +55,8 @@ void main() {
       'streamfree',
       'damitv',
       'cricz74',
+      'ak47',
+      'playztv',
     ];
     final registered = SourceRegistry.eventSources
         .map((source) => source.id)
@@ -88,6 +90,8 @@ void main() {
         'doms9_live',
         'devgaminger',
         'drewlive',
+        'ak47',
+        'playztv',
       ],
       'settings.sourceDefaultsVersion': 4,
     });
@@ -97,11 +101,9 @@ void main() {
     expect(settings.enabledSourceIds, <String>{
       'dudetv',
       'sportzx',
-      'ak47',
       'cricify',
       'livxow',
       'playfy',
-      'playztv',
       'sktech',
       'sportzx2',
       'crexify',

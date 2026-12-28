@@ -316,11 +316,10 @@ void main() {
     final ranked = EventAggregationService.rankStreams([
       src('geesports'),
       src('cricify'),
-      src('ak47'),
+      src('aksports'),
       src('sktech'),
       src('sportzx2'),
       src('dudetv'),
-      src('playztv'),
       src('sportzx'),
     ]);
 
@@ -328,11 +327,10 @@ void main() {
       'sportzx',
       'dudetv',
       'sktech',
-      'playztv',
       'cricify',
       'sportzx2',
       'geesports',
-      'ak47',
+      'aksports',
     ]);
   });
 }

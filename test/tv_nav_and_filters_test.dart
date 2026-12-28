@@ -101,10 +101,48 @@ void main() {
     await tester.pump();
 
     expect(container.read(homeStatusFilterProvider), HomeStatusFilter.live);
+  });
+
+  testWidgets('TV refresh button is centred and UP reaches the top nav bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = await makeContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: AppShell(currentPath: '/', child: HomeScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     // TV refresh button sits at the horizontal centre of the screen.
     final refresh = tester.getCenter(find.byTooltip('Refresh'));
     expect((refresh.dx - 800).abs(), lessThan(24));
+
+    // Focus the centred TV Refresh button, then press UP.
+    final refreshFocus = tester
+        .widgetList<Focus>(find.byType(Focus))
+        .map((f) => f.focusNode)
+        .firstWhere((node) => node?.debugLabel == 'tv-refresh');
+    expect(refreshFocus, isNotNull);
+    refreshFocus!.requestFocus();
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, refreshFocus);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel?.startsWith('tv-nav-') ??
+          false,
+      isTrue,
+      reason: 'UP from the refresh button reaches the top navigation bar',
+    );
   });
 
   testWidgets('UP from the top of Settings returns to the top navigation bar', (

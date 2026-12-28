@@ -16,6 +16,11 @@ import '../../shared/widgets/league_circle.dart';
 import '../../shared/widgets/section_header.dart';
 
 final homeLeagueFilterProvider = StateProvider<String?>((ref) => null);
+
+/// Focus node for the centred TV Refresh button, so the TV shell can route
+/// UP from it back to the top navigation bar.
+final FocusNode _tvRefreshNode = FocusNode(debugLabel: 'tv-refresh');
+
 final homeStatusFilterProvider = StateProvider<HomeStatusFilter>(
   (ref) => HomeStatusFilter.all,
 );
@@ -55,6 +60,7 @@ class HomeScreen extends ConsumerWidget {
         title: isWide
             ? Center(
                 child: IconButton(
+                  focusNode: _tvRefreshNode,
                   tooltip: 'Refresh',
                   icon: const Icon(Icons.refresh_outlined),
                   onPressed: () => ref.invalidate(eventsProvider),

@@ -1,7 +1,6 @@
 import '../../core/network/api_client.dart';
 import '../models/app_settings.dart';
 import '../models/sport_event.dart';
-import '../sources/ak47_source.dart';
 import '../sources/dude_tv_source.dart';
 import '../sources/event_source.dart';
 import '../sources/sportify_source.dart';
@@ -59,7 +58,6 @@ class EventRepository {
       DudeTvEventSource(_api),
       TheSportsDbEventSource(_api),
       SportzXEventSource(_api),
-      Ak47Source(_api),
       for (final spec in SportifySpecs.all)
         SportifySource(_api, _sportify, spec),
     ];

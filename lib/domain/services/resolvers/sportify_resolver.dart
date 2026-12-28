@@ -125,7 +125,7 @@ class SportifyResolver {
         urls.add(path.startsWith('http') ? path : '$base/$path');
       }
     }
-    if (spec.id == 'sktech' || spec.id == 'livxow' || spec.id == 'playztv') {
+    if (spec.id == 'sktech' || spec.id == 'livxow') {
       // These APIs omit the extension on some slugs. Upstream retries .txt.
       if (!path.contains('.')) {
         for (final base in bases) {

@@ -245,11 +245,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               .timeout(
                 Duration(
                   seconds: switch (source.providerId) {
-                    'ak47' ||
                     'cricify' ||
                     'livxow' ||
                     'playfy' ||
-                    'playztv' ||
                     'sktech' ||
                     'sportzx2' ||
                     'crexify' ||

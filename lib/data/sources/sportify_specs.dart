@@ -9,7 +9,6 @@ import 'sportify_source.dart';
 final class SportifySpecs {
   SportifySpecs._();
 
-  static const String _dalvik = 'Dalvik/2.1.0 (Linux; U; Android 10; SM-A505F)';
   static const String _dalvikShort =
       'Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Pro Build/TQ3A.230901.001)';
   static const String _okHttp = 'okhttp/4.9.2';
@@ -110,38 +109,6 @@ final class SportifySpecs {
       appId: '1:239487160038:android:308875071ce6f0fd48f527',
       instanceId: 'playfy_node',
       configKeys: const <String>['baseUrl'],
-    ),
-    SportifySpec(
-      id: 'playztv',
-      displayName: 'PlayZ TV',
-      description:
-          'Three-variant AES cascade (Px / substitution / plain) catalogue.',
-      docsUrl: 'https://github.com/harsh-found/sportify-api',
-      defaultBase: 'https://adsaddaa.shop',
-      fallbackBases: const <String>[
-        'https://new-heylookme.shop',
-        'https://heylookme.shop',
-        'https://image28228.shop',
-      ],
-      userAgent: _dalvik,
-      eventPath: 'events.txt',
-      scheme: 'playztv://',
-      decrypt: AppCodecs.playzDecrypt,
-      pathResolver: (id) => _pathLike(
-        id.replaceFirst('playztv://', '').replaceFirst('playztv_', ''),
-        tryDecode: true,
-      ),
-      wrapperKey: 'event',
-      firebaseUrl:
-          'https://firebaseremoteconfig.googleapis.com/v1/projects/'
-          '516859456626/namespaces/firebase:fetch?key='
-          'AIzaSyDKRqLlbaZBIpHzLBiQTUrJqr3gN-nDWWc',
-      appId: '1:516859456626:android:12a75869902c4f8a6826eb',
-      instanceId: 'playztv_node',
-      configKeys: const <String>['api_url'],
-      fallbackPlaylists: const <String>[
-        'https://raw.githubusercontent.com/srhady/willow-event/refs/heads/main/live_sports.m3u',
-      ],
     ),
     SportifySpec(
       id: 'sktech',

@@ -45,13 +45,6 @@ abstract final class SourceRegistry {
       docsUrl: 'https://github.com/rajhodedara/live-sport-plugin',
     ),
     SourceDescriptor(
-      id: 'ak47',
-      displayName: 'AK47 Live',
-      description: 'Encrypted events feed plus public M3U mirrors.',
-      role: SourceRole.streams,
-      docsUrl: 'https://fawasp.pages.dev/playlist.txt',
-    ),
-    SourceDescriptor(
       id: 'cricify',
       displayName: 'Cricify (Sportify)',
       description: 'Firebase-discovered catalogue; AES decrypted in-app.',
@@ -71,14 +64,6 @@ abstract final class SourceRegistry {
       id: 'playfy',
       displayName: 'PlayFy',
       description: 'FNV-derived AES key/IV catalogue.',
-      role: SourceRole.streams,
-      enabledByDefault: true,
-      docsUrl: 'https://github.com/harsh-found/sportify-api',
-    ),
-    SourceDescriptor(
-      id: 'playztv',
-      displayName: 'PlayZ TV',
-      description: 'Byte-swapped AES catalogue with proxy failover.',
       role: SourceRole.streams,
       enabledByDefault: true,
       docsUrl: 'https://github.com/harsh-found/sportify-api',

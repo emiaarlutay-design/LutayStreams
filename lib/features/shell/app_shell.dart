@@ -276,13 +276,21 @@ class _TvShellState extends State<_TvShell> {
     return firstAny != null;
   }
 
-  /// Home's status pills (All / Live / Today / Upcoming) are focusable
-  /// descendants labelled 'filter-pill'. Reaching them via UP from the top
-  /// of the card grid is what makes them selectable with a TV remote.
-  /// True when [primary] is the highest visible focusable node in the content
-  /// area, so a further UP press must leave the routed page for the top bar.
+  /// True when [primary] is at or above the content area's top edge, meaning
+  /// there is no UI above it and UP must leave for the top navigation bar.
+  /// Uses the content rect (not other descendants) because an AppBar refresh
+  /// button is the topmost focusable control but sits in its own focus scope.
+  /// True for a focus node inside the routed page's AppBar (e.g. the centered
+  /// TV Refresh button), whose focus scope is a sibling of [_contentNode].
+  bool _isInAppBar(FocusNode primary) =>
+      primary.rect.top < _contentNode.rect.top + 4 &&
+      primary.rect.width > 0 &&
+      primary.rect.height > 0;
+
   bool _isTopmostInContent(FocusNode primary) {
+    final contentTop = _contentNode.rect.top;
     final myTop = primary.rect.top;
+    if (myTop <= contentTop + 4) return true;
     for (final descendant in _contentNode.descendants) {
       if (descendant == primary || !descendant.canRequestFocus) continue;
       final rect = descendant.rect;
@@ -309,6 +317,13 @@ class _TvShellState extends State<_TvShell> {
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final primary = FocusManager.instance.primaryFocus;
+    // The centred TV Refresh on Home / Highlights lives in the page's AppBar
+    // focus scope (a sibling of _contentNode); UP there goes to the top bar.
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        primary?.debugLabel == 'tv-refresh') {
+      _focusNav(_selectedNavIndex(_entries), _entries);
+      return KeyEventResult.handled;
+    }
     final entries = _entries;
     final hasRealFocus =
         primary != null &&
@@ -356,7 +371,13 @@ class _TvShellState extends State<_TvShell> {
 
     if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
         primary != null &&
-        _isInContent(primary)) {
+        (_isInContent(primary) || _isInAppBar(primary))) {
+      // From the AppBar (centred TV Refresh), UP goes straight to the top
+      // navigation bar — never down into Home's filter pills.
+      if (_isInAppBar(primary)) {
+        _focusNav(_selectedNavIndex(entries), entries);
+        return KeyEventResult.handled;
+      }
       final pillFocused = <FocusNode>[
         primary,
         ...primary.ancestors,

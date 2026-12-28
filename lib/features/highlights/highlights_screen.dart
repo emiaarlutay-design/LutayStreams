@@ -12,6 +12,10 @@ import '../../data/repositories/settings_repository.dart';
 import '../../domain/providers.dart';
 import '../../shared/widgets/feedback_states.dart' show EmptyState;
 
+/// Focus node for the centred TV Refresh button, so the TV shell can route
+/// UP from it back to the top navigation bar.
+final FocusNode _tvRefreshNode = FocusNode(debugLabel: 'tv-refresh');
+
 class HighlightsScreen extends ConsumerWidget {
   const HighlightsScreen({super.key});
 
@@ -44,6 +48,7 @@ class HighlightsScreen extends ConsumerWidget {
         title: isWide
             ? Center(
                 child: IconButton(
+                  focusNode: _tvRefreshNode,
                   tooltip: 'Refresh',
                   icon: const Icon(Icons.refresh_outlined),
                   onPressed: () => ref.invalidate(highlightsProvider),

@@ -10,7 +10,6 @@ import 'package:lutaystreams/data/models/stream_source.dart';
 import 'package:lutaystreams/data/sources/sportify_source.dart';
 import 'package:lutaystreams/domain/providers.dart';
 import 'package:lutaystreams/domain/services/channel_matcher_service.dart';
-import 'package:lutaystreams/domain/services/resolvers/ak47_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/sportify_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/sportzx_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/stream_resolution_service.dart';
@@ -25,7 +24,6 @@ class _FakeStreamResolver extends StreamResolutionService {
     : super(
         dudeTv: DudeTvStreamResolver(api),
         sportzX: SportzXResolver(api),
-        ak47: Ak47Resolver(api),
         sportify: SportifyResolver(api, SportifyEndpoints(api)),
         webViewProbe: WebViewEmbedProbe.instance,
       );

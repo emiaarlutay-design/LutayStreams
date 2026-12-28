@@ -4,7 +4,6 @@ import '../../../data/models/sport_event.dart';
 import '../../../core/utils/stream_header_parser.dart';
 import '../../../data/models/stream_source.dart';
 import '../stream_resolver_service.dart';
-import 'ak47_resolver.dart';
 import 'sportify_resolver.dart';
 import 'sportzx_resolver.dart';
 import 'webview_embed_resolver.dart';
@@ -15,14 +14,12 @@ class StreamResolutionService {
   StreamResolutionService({
     required this.dudeTv,
     required this.sportzX,
-    required this.ak47,
     required this.sportify,
     required this.webViewProbe,
   });
 
   final DudeTvStreamResolver dudeTv;
   final SportzXResolver sportzX;
-  final Ak47Resolver ak47;
   final SportifyResolver sportify;
   final WebViewEmbedProbe webViewProbe;
 
@@ -87,7 +84,6 @@ class StreamResolutionService {
     'cricify',
     'livxow',
     'playfy',
-    'playztv',
     'sktech',
     'sportzx2',
     'crexify',
@@ -129,19 +125,14 @@ class StreamResolutionService {
     // channel list (Willow/Fancode ClearKey DASH included), so expand those
     // placeholders into one named source per channel like the official apps
     // (SportzX (API), PlayFy, CrexiFy, GeeSports, Cricify, SKTech, …).
-    // AK47 listings already create one placeholder per named link, so only
-    // its single-placeholder rows expand.
     final resolved = <StreamSource>[];
     await Future.wait(
       streams.map((source) async {
         try {
           final expandable =
-              _sportifyProviderIds.contains(source.providerId) ||
-              (source.providerId == 'ak47' && !source.id.contains('#'));
+              _sportifyProviderIds.contains(source.providerId);
           if (expandable) {
-            final many = source.providerId == 'ak47'
-                ? await ak47.resolveAll(source).timeout(timeout)
-                : await sportify.resolveAll(source).timeout(timeout);
+            final many = await sportify.resolveAll(source).timeout(timeout);
             if (many.isNotEmpty) {
               resolved.addAll(many.map((s) => _remember(source, s)));
               return;
@@ -279,12 +270,9 @@ class StreamResolutionService {
 
     try {
       switch (source.providerId) {
-        case 'ak47':
-          return _rememberOptional(source, await ak47.resolve(source));
         case 'cricify':
         case 'livxow':
         case 'playfy':
-        case 'playztv':
         case 'sktech':
         case 'sportzx2':
         case 'crexify':

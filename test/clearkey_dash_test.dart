@@ -8,7 +8,6 @@ import 'package:lutaystreams/core/network/api_client.dart';
 import 'package:lutaystreams/data/models/sport_event.dart';
 import 'package:lutaystreams/data/models/stream_source.dart';
 import 'package:lutaystreams/data/sources/sportify_source.dart';
-import 'package:lutaystreams/domain/services/resolvers/ak47_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/sportify_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/sportzx_resolver.dart';
 import 'package:lutaystreams/domain/services/resolvers/stream_resolution_service.dart';
@@ -313,7 +312,6 @@ void main() {
     final service = StreamResolutionService(
       dudeTv: DudeTvStreamResolver(api),
       sportzX: SportzXResolver(api),
-      ak47: Ak47Resolver(api),
       sportify: _FakeSportifyResolver(api, SportifyEndpoints(api)),
       webViewProbe: WebViewEmbedProbe.instance,
     );
@@ -362,53 +360,4 @@ void main() {
     expect(willow.hasClearKey, isTrue);
   });
 
-  test('AK47 resolveAll expands channels incl. ClearKey DASH', () async {
-    final dio = Dio()
-      ..httpClientAdapter = _PathStub({
-        '/pro/test.txt': jsonEncode(<Object?>[
-          <String, Object?>{
-            'name': 'WILLOW FHD',
-            'type': '1',
-            'api': _pair,
-            'link': 'https://otte.example.net/cenc.mpd|user-agent=Mozilla/5.0',
-          },
-          <String, Object?>{
-            'name': 'SKY CRICKET FHD',
-            'type': '0',
-            'link': 'https://sky.example.net/index.m3u8',
-          },
-          <String, Object?>{
-            'name': 'UNKEYED',
-            'type': '1',
-            'api': '',
-            'link': 'https://drm.example.net/cenc.mpd',
-          },
-        ]),
-      });
-    final resolver = Ak47Resolver(ApiClient(dio: dio));
-    const embed = StreamSource(
-      id: 'ak47:pro/test.txt',
-      name: 'HD',
-      url: 'https://hellobabu.xyz/pro/test.txt',
-      kind: StreamKind.embed,
-      isEmbed: true,
-      providerId: 'ak47',
-      channelName: 'HD',
-    );
-
-    final all = await resolver.resolveAll(embed);
-    expect(all.map((s) => s.name), <String>['WILLOW FHD', 'SKY CRICKET FHD']);
-    expect(all.first.kind, StreamKind.dash);
-    expect(all.first.hasClearKey, isTrue);
-    expect(all.first.id, endsWith('#0'));
-    expect(all.last.kind, StreamKind.hls);
-    expect(all.last.id, endsWith('#1'));
-
-    // Single resolve still honours the listing's #index convention.
-    final single = await resolver.resolve(
-      embed.copyWith(id: 'ak47:pro/test.txt#1'),
-    );
-    expect(single, isNotNull);
-    expect(single!.url, contains('sky.example.net'));
-  });
 }

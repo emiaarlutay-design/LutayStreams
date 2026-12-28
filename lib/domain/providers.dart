@@ -14,7 +14,6 @@ import '../data/repositories/settings_repository.dart';
 import '../data/sources/sportify_source.dart';
 import 'services/channel_matcher_service.dart';
 import 'services/event_aggregation_service.dart';
-import 'services/resolvers/ak47_resolver.dart';
 import 'services/resolvers/sportify_resolver.dart';
 import 'services/resolvers/sportzx_resolver.dart';
 import 'services/resolvers/stream_resolution_service.dart';
@@ -57,7 +56,6 @@ final streamResolverProvider = Provider<StreamResolutionService>((ref) {
   return StreamResolutionService(
     dudeTv: DudeTvStreamResolver(api),
     sportzX: SportzXResolver(api),
-    ak47: Ak47Resolver(api),
     sportify: SportifyResolver(api, ref.watch(sportifyEndpointsProvider)),
     webViewProbe: WebViewEmbedProbe.instance,
   );

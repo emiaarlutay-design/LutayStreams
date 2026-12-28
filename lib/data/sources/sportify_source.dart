@@ -403,7 +403,7 @@ class SportifySource extends EventSource {
           (infoMap != null
               ? _first(infoMap, const <String>['eventBanner', 'eventLogo'])
               : null) ??
-          (spec.id == 'livxow' || spec.id == 'playztv'
+          (spec.id == 'livxow'
               ? _first(map, const <String>['teamAFlag'])
               : null),
       streams: <StreamSource>[

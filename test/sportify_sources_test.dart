@@ -165,10 +165,6 @@ void main() {
       'channels/12345.json',
     );
     expect(
-      SportifySpecs.byId('playztv')!.pathResolver('playztv://pro%2Fstream.txt'),
-      'pro/stream.txt',
-    );
-    expect(
       SportifySpecs.byId('sktech')!.pathResolver('sktech://pro/events/9'),
       'pro/events/9',
     );
@@ -273,7 +269,6 @@ void main() {
       'cricify',
       'livxow',
       'playfy',
-      'playztv',
       'sktech',
       'sportzx2',
       'crexify',
