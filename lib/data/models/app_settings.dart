@@ -34,7 +34,7 @@ class AppSettings extends Equatable {
   final bool fplEnabled;
   final String fplLeagueCode;
 
-  /// Match highlights from hoofoot.net and timesoccertv.com.
+  /// Match highlights from soccerhighlightshd.com and timesoccertv.com.
   final bool highlightsEnabled;
 
   /// Multiview entry point in the top/bottom navigation bar.

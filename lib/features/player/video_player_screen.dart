@@ -213,7 +213,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       try {
         if (source.providerId == 'highlight') {
           // Highlights resolve through their own repository (sealed-token
-          // WebView resolution for Hoofoot, embed extraction for TSTV),
+          // WebView/embed resolution for SoccerHighlightsHD and TSTV),
           // exactly when the source is opened/switched in the player.
           final repo = ref.read(highlightsRepositoryProvider);
           final provider = HighlightProvider.values.firstWhere(
@@ -318,8 +318,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     // differently. Route it through the local relay so ExoPlayer sees one
     // stable localhost URL with no token to expire, just like AK47's plain
     // feeds. The relay owns headers, cookies, redirects and token refresh.
-    // DailyVid (Hoofoot highlights) also goes through the relay: it serves
-    // EXT-X-VERSION:6 VOD playlists that some TV HLS parsers mishandle
+    // Some highlight hosts serve EXT-X-VERSION:6 VOD playlists that some TV
+    // HLS parsers mishandle
     // (distorted colours, missing audio) while the same stream plays fine
     // elsewhere. The relay rewrites the manifest to v4 with local segment
     // routes; segment bytes are passed through untouched.

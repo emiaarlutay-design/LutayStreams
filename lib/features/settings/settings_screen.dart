@@ -91,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
                 title: const Text('Highlights'),
                 subtitle: const Text(
                   'Adds a Highlights tab with recent match recaps from '
-                  'hoofoot.net and timesoccertv.com.',
+                  'soccerhighlightshd.com and timesoccertv.com.',
                 ),
                 value: settings.highlightsEnabled,
                 onChanged: (value) => controller.patch(

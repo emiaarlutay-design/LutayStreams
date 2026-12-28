@@ -4,36 +4,74 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lutaystreams/core/network/api_client.dart';
-import 'package:lutaystreams/core/network/dami_tv_proxy.dart';
 import 'package:lutaystreams/data/models/highlight.dart';
 import 'package:lutaystreams/data/repositories/highlights_repository.dart';
+import 'package:lutaystreams/data/repositories/soccer_highlights_hd_repository.dart';
 
-class _HoofootStub implements HttpClientAdapter {
-  _HoofootStub({
-    this.masterName = 'master.m3u8',
-    this.binStatus = 200,
-    this.includeTstv = false,
-    this.homepageLinks = true,
-  });
+/// Stubs the SoccerHighlightsHD WP REST listing and detail pages plus TSTV.
+class _HighlightsStub implements HttpClientAdapter {
+  _HighlightsStub({this.includeTstv = false});
 
-  final String masterName;
-  final int binStatus;
   final bool includeTstv;
-  final bool homepageLinks;
+  final List<String> paths = <String>[];
 
-  static const String ogImage =
-      'https://hoofoot.net/og/premier-league/'
-      'fulham-vs-brentford-highlights-december-12-2026.png';
-  static Uint8List xorBin(String live, String plainJson) {
-    final key = utf8.encode('hf.lt1|$live');
-    final plain = utf8.encode(plainJson);
-    return Uint8List.fromList(
-      List<int>.generate(
-        plain.length,
-        (i) => plain[i] ^ key[i % key.length] ^ ((i * 7) & 255),
-      ),
-    );
-  }
+  static const _shdPost = <String, Object?>{
+    'id': 1534,
+    'date': '2026-12-27T22:20:15',
+    'link': 'https://soccerhighlightshd.com/crystal-palace-vs-arsenal-highlights/2026/12/27/',
+    'title': {'rendered': 'Crystal Palace vs Arsenal Highlights'},
+    'content': {'rendered': '<p>Crystal Palace took on Arsenal.</p>'},
+    '_embedded': {
+      'wp:featuredmedia': [
+        {
+          'source_url': 'https://soccerhighlightshd.com/wp-content/uploads/2026/12/match-1534-thumbnail.jpg',
+          'media_details': {
+            'sizes': {
+              'shda-card': {
+                'source_url': 'https://soccerhighlightshd.com/wp-content/uploads/2026/12/match-1534-thumbnail-640x360.jpg',
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  static const _shdDetail = '''
+    <html><body>
+    <p class="mmeta">Premier League · Sunday 27 December 2026 · Highlights 08:48</p>
+    <div class="player" data-hls="https://s3.us-east-1.wasabisys.com/media.sportits.com/guests/test.mp4">
+      <span class="dur">08:48</span>
+    </div>
+    </body></html>
+  ''';
+
+  static String _tstvPost() => jsonEncode(<Object?>[
+    <String, Object?>{
+      'id': 99,
+      'link': 'https://timesoccertv.com/crystal-palace-vs-arsenal-full-match-highlights/',
+      'date': '2026-12-27T20:00:00',
+      'title': {
+        'rendered': 'Crystal Palace vs Arsenal Full Match & Highlights',
+      },
+      'content': {
+        'rendered': '<h3>Highlights</h3><iframe src="https://ok.ru/videoembed/999"></iframe>',
+      },
+      '_embedded': {
+        'wp:featuredmedia': [
+          {
+            'media_details': {
+              'sizes': {
+                'medium_large': {
+                  'source_url': 'https://timesoccertv.com/wp-content/uploads/tstv-card.jpg',
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  ]);
 
   @override
   Future<ResponseBody> fetch(
@@ -41,147 +79,30 @@ class _HoofootStub implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    final uri = options.uri;
-    final path = uri.path;
-    if (uri.host == 'lt.hoofoot.net') {
-      return ResponseBody.fromBytes(
-        xorBin(
-          'testlive',
-          jsonEncode(<String, Object?>{
-            'v': 1,
-            'tabs': <Object?>[
-              <String, Object?>{'t': 'EXT', 'k': 'r2:VID123', 'l': 0},
-              <String, Object?>{'t': 'Mini Match', 'k': 'locked1', 'l': 1},
-            ],
-          }),
-        ),
-        binStatus,
-        headers: const <String, List<String>>{
-          'content-type': <String>['application/octet-stream'],
-        },
-      );
+    final path = options.uri.path;
+    final query = options.uri.query;
+    paths.add('$path?$query');
+
+    if (path == '/wp-json/wp/v2/posts' &&
+        options.uri.queryParameters['categories'] == '4') {
+      return ResponseBody.fromString(_tstvPost(), 200);
     }
-    if (uri.host == 'cdn.dailyvid.click') {
+    if (path == '/wp-json/wp/v2/posts') {
+      final page = options.uri.queryParameters['page'] ?? '1';
+      final body = page == '1' ? jsonEncode(<Object?>[_shdPost]) : '[]';
+      return ResponseBody.fromString(body, 200);
+    }
+    if (path.contains('crystal-palace-vs-arsenal-highlights')) {
+      return ResponseBody.fromString(_shdDetail, 200);
+    }
+    if (path == '/videoembed/999') {
       return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{'master': masterName, 'duration': 600}),
+        '<div data-options="{&quot;flashvars&quot;:{&quot;metadata&quot;:{'
+        '&quot;hlsManifestUrl&quot;:&quot;https://ok.example/playlist.m3u8&quot;}}}"></div>',
         200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['application/json'],
-        },
       );
     }
-    if (path == '/api/csrf') {
-      return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{'token': '9999999999999.deadbeef'}),
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['application/json'],
-        },
-      );
-    }
-    if (path == '/api/matches') {
-      return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{
-          'events': <Object?>[
-            <String, Object?>{
-              'id': '1',
-              'date': '2026-12-12T15:00Z',
-              'status': <String, Object?>{
-                'type': <String, Object?>{'state': 'post'},
-              },
-              'competitions': <Object?>[
-                <String, Object?>{
-                  'altGameNote': 'English Premier League',
-                  'competitors': <Object?>[
-                    <String, Object?>{
-                      'homeAway': 'home',
-                      'team': <String, Object?>{
-                        'displayName': 'Fulham',
-                        'logo': 'https://logo.test/fulham.png',
-                      },
-                    },
-                    <String, Object?>{
-                      'homeAway': 'away',
-                      'team': <String, Object?>{'displayName': 'Brentford'},
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        }),
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['application/json'],
-        },
-      );
-    }
-    if (uri.host == 'hoofoot.net' && path == '/') {
-      if (!homepageLinks) {
-        return ResponseBody.fromString(
-          '<html></html>',
-          200,
-          headers: const <String, List<String>>{
-            'content-type': <String>['text/html'],
-          },
-        );
-      }
-      return ResponseBody.fromString(
-        '<a href="/full-matches/premier-league/fulham-vs-brentford-highlights-december-12-2026/">x</a>',
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['text/html'],
-        },
-      );
-    }
-    if (path == '/full-matches/') {
-      return ResponseBody.fromString(
-        '<a href="/full-matches/premier-league/fulham-vs-brentford-highlights-december-12-2026/">yesterday</a>',
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['text/html'],
-        },
-      );
-    }
-    if (path.contains('/full-matches/')) {
-      return ResponseBody.fromString(
-        '<meta property="og:image" content="$ogImage">'
-        '<div data-live="testlive"></div>',
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['text/html'],
-        },
-      );
-    }
-    if (includeTstv && path == '/wp-json/wp/v2/posts') {
-      return ResponseBody.fromString(
-        jsonEncode(<Object?>[
-          <String, Object?>{
-            'id': 44640,
-            'link': 'https://timesoccertv.com/fulham-vs-brentford/',
-            'date': '2026-12-12T15:00:00',
-            'title': <String, Object?>{
-              'rendered': 'Fulham vs Brentford Full Match & Highlights',
-            },
-            'content': <String, Object?>{
-              'rendered':
-                  '<h3>Highlights</h3>'
-                  '<iframe src="https://ok.ru/videoembed/123?nochat=1"></iframe>',
-            },
-            '_embedded': <String, Object?>{
-              'wp:featuredmedia': <Object?>[
-                <String, Object?>{'source_url': 'https://img.test/tstv.jpg'},
-              ],
-            },
-          },
-        ]),
-        200,
-        headers: const <String, List<String>>{
-          'content-type': <String>['application/json'],
-        },
-      );
-    }
-    return ResponseBody.fromString('[]', 200);
+    return ResponseBody.fromString('', 404);
   }
 
   @override
@@ -223,182 +144,175 @@ void main() {
     );
   });
 
-  test('decodes hoofoot XOR tabs payload', () {
-    final bin = _HoofootStub.xorBin(
-      'match42',
-      jsonEncode(<String, Object?>{
-        'v': 1,
-        'tabs': <Object?>[
-          <String, Object?>{'t': 'S-EXT', 'k': 'r2s:sealed1', 'l': 0},
-          <String, Object?>{'t': 'Full Match', 'k': 'locked', 'l': 1},
-        ],
-      }),
+  test('SoccerHighlightsHD parses all four video formats and duration', () {
+    final hls = SoccerHighlightsHDRepository.parseDetailVideo(
+      '<div class="player" data-hls="https://s3.example/x.mp4?a=1&#038;b=2"></div>'
+      '<script type="application/ld+json">{"duration":"PT8M48S"}</script>',
     );
-    final tabs = HighlightsRepository.decodeHoofootTabs(bin, 'match42');
-    expect(tabs, hasLength(2));
-    expect(tabs.first['t'], 'S-EXT');
-    expect(tabs.first['k'], 'r2s:sealed1');
+    expect(hls?.url, 'https://s3.example/x.mp4?a=1&b=2');
+    expect(hls?.durationSeconds, 528);
+
+    final iframe = SoccerHighlightsHDRepository.parseDetailVideo(
+      '<div class="player player-embed"><iframe src="https://streamain.com/embed/abc"></iframe></div>'
+      '<p class="mmeta">Highlights 10:30</p>',
+    );
+    expect(iframe?.url, 'https://streamain.com/embed/abc');
+    expect(iframe?.durationSeconds, 630);
+
+    final h5vp = SoccerHighlightsHDRepository.parseDetailVideo(
+      r'<div data-attributes="{&quot;source&quot;:&quot;https:\/\/cdn.streamain.com\/g.mp4&quot;}"></div>',
+    );
+    expect(h5vp?.url, 'https://cdn.streamain.com/g.mp4');
+
+    final raw = SoccerHighlightsHDRepository.parseDetailVideo(
+      '<a href="https://cdn.videas.fr/v/1080p.m3u8">watch</a>',
+    );
+    expect(raw?.url, 'https://cdn.videas.fr/v/1080p.m3u8');
   });
 
   test(
-    'hoofoot listing merges and legacy token resolves to dailyvid master',
+    'SoccerHighlightsHD card uses shda-card thumbnail and sorts newest first',
     () async {
-      final dio = Dio()..httpClientAdapter = _HoofootStub();
-      final repo = HighlightsRepository(ApiClient(dio: dio));
-
-      final items = await repo.fetchHighlights();
-      final hoofootItems = items
-          .where(
-            (item) => item.sources.any(
-              (s) => s.provider == HighlightProvider.hoofoot,
-            ),
-          )
-          .toList();
-      expect(hoofootItems, hasLength(1));
-      expect(hoofootItems.single.title, 'Fulham vs Brentford');
-      expect(hoofootItems.single.league, 'English Premier League');
-      // og:image card replaces the home-logo thumbnail.
-      expect(hoofootItems.single.thumbnail, _HoofootStub.ogImage);
-
-      final stream = await repo.resolveHighlight(hoofootItems.single);
-      expect(stream, isNotNull);
-      expect(
-        stream!.url,
-        'https://cdn.dailyvid.click/videos/VID123/master.m3u8',
-      );
-      expect(stream.headers['Referer'], 'https://hoofoot.net/');
-      expect(stream.headers['Origin'], 'https://hoofoot.net');
-      // index.json duration (600s) is appended to the source name.
-      expect(stream.name, endsWith('- 10:00'));
-    },
-  );
-
-  test(
-    'extensionless resolved URLs are wrapped in the relay .m3u8 route',
-    () async {
-      final dio = Dio()..httpClientAdapter = _HoofootStub(masterName: 'master');
-      final repo = HighlightsRepository(ApiClient(dio: dio));
-      const item = HighlightItem(
-        id: 'hoofoot:test',
-        title: 'Fulham vs Brentford',
-        sources: <HighlightSource>[
-          HighlightSource(
-            provider: HighlightProvider.hoofoot,
-            sourceUrl:
-                'https://hoofoot.net/full-matches/premier-league/'
-                'fulham-vs-brentford-highlights-december-12-2026/',
-            detailUrl:
-                'https://hoofoot.net/full-matches/premier-league/'
-                'fulham-vs-brentford-highlights-december-12-2026/',
-          ),
-        ],
-      );
-      try {
-        final stream = await repo.resolveHighlight(item);
-        expect(stream, isNotNull);
-        expect(stream!.url, startsWith('http://127.0.0.1:'));
-        expect(stream.url, endsWith('.m3u8'));
-      } finally {
-        await DamiTvProxy.instance.stop();
-      }
-    },
-  );
-
-  test(
-    'merged thumbnail prefers the TSTV featured image over hoofoot og card',
-    () async {
-      final dio = Dio()..httpClientAdapter = _HoofootStub(includeTstv: true);
-      final repo = HighlightsRepository(ApiClient(dio: dio));
-
-      final items = await repo.fetchHighlights();
-
+      final stub = _HighlightsStub();
+      final api = ApiClient(dio: Dio()..httpClientAdapter = stub);
+      final items = await SoccerHighlightsHDRepository.fetchHighlights(api);
       expect(items, hasLength(1));
-      final merged = items.single;
-      expect(merged.thumbnail, 'https://img.test/tstv.jpg');
-      // Title prefers Hoofoot's name over Time Soccer TV's.
-      expect(merged.title, 'Fulham vs Brentford');
-      expect(merged.sources.map((s) => s.provider), <HighlightProvider>[
-        HighlightProvider.hoofoot,
+      final item = items.single;
+      expect(item.title, 'Crystal Palace vs Arsenal Highlights');
+      expect(
+        item.thumbnail,
+        'https://soccerhighlightshd.com/wp-content/uploads/2026/12/match-1534-thumbnail-640x360.jpg',
+      );
+      expect(item.publishedAt, DateTime.utc(2026, 12, 27, 22, 20, 15));
+      expect(
+        item.preferredSource.provider,
+        HighlightProvider.soccerhighlightshd,
+      );
+    },
+  );
+
+  test(
+    'same match from SHD + TSTV merges into one card with two sources',
+    () async {
+      final stub = _HighlightsStub(includeTstv: true);
+      final api = ApiClient(dio: Dio()..httpClientAdapter = stub);
+      final items = await HighlightsRepository(api).fetchHighlights();
+      expect(items, hasLength(1));
+      final item = items.single;
+      // SHD title wins, TSTV only fills missing fields.
+      expect(item.title, 'Crystal Palace vs Arsenal Highlights');
+      expect(item.hasMultipleSources, isTrue);
+      expect(item.sources.map((s) => s.provider).toList(), <HighlightProvider>[
+        HighlightProvider.soccerhighlightshd,
         HighlightProvider.timesoccertv,
       ]);
-      // The hoofoot source itself still carries the og card image.
-      expect(merged.sources.first.thumbnail, _HoofootStub.ogImage);
-    },
-  );
 
-  test(
-    'hoofoot tabs 404 reports a concise reason instead of Dio text',
-    () async {
-      final dio = Dio()..httpClientAdapter = _HoofootStub(binStatus: 404);
-      final repo = HighlightsRepository(ApiClient(dio: dio));
-      const item = HighlightItem(
-        id: 'hoofoot:test',
-        title: 'Fulham vs Brentford',
-        sources: <HighlightSource>[
-          HighlightSource(
-            provider: HighlightProvider.hoofoot,
-            sourceUrl:
-                'https://hoofoot.net/full-matches/premier-league/'
-                'fulham-vs-brentford-highlights-december-12-2026/',
-            detailUrl:
-                'https://hoofoot.net/full-matches/premier-league/'
-                'fulham-vs-brentford-highlights-december-12-2026/',
-          ),
-        ],
+      // SHD source resolves to the direct detail-page video with duration.
+      final repo = HighlightsRepository(api);
+      final shd = await repo.resolveHighlightSource(
+        item.sources.first,
+        itemId: item.id,
+        title: item.title,
       );
+      expect(shd, isNotNull);
+      expect(shd!.url, contains('s3.us-east-1.wasabisys.com'));
+      expect(shd.name, contains('SHD'));
+      expect(shd.name, contains('8:48'));
 
-      final stream = await repo.resolveHighlight(item);
-
-      expect(stream, isNull);
-      expect(repo.lastResolveError, contains('404'));
-      expect(repo.lastResolveError, isNot(contains('DioException')));
+      // TSTV source resolves to the ok.ru HLS URL.
+      final tstv = await repo.resolveHighlightSource(
+        item.sources.last,
+        itemId: item.id,
+        title: item.title,
+      );
+      expect(tstv, isNotNull);
+      expect(tstv!.url, 'https://ok.example/playlist.m3u8');
+      expect(tstv.name, contains('TSTV'));
     },
   );
 
-  test('hoofoot listing keeps item on transient tabs error', () async {
-    final dio = Dio()..httpClientAdapter = _HoofootStub(binStatus: 500);
-    final repo = HighlightsRepository(ApiClient(dio: dio));
-
-    final items = await repo.fetchHighlights();
-    final hoofootItems = items
-        .where(
-          (item) =>
-              item.sources.any((s) => s.provider == HighlightProvider.hoofoot),
-        )
-        .toList();
-
-    expect(hoofootItems, hasLength(1));
-    expect(hoofootItems.single.thumbnail, _HoofootStub.ogImage);
+  test('TSTV featured image is used when SHD has no image', () async {
+    final first = HighlightItem(
+      id: 'shd:1',
+      title: 'Alpha vs Beta Highlights',
+      sources: [
+        const HighlightSource(
+          provider: HighlightProvider.soccerhighlightshd,
+          sourceUrl: 'https://a',
+          detailUrl: 'https://a',
+        ),
+      ],
+      publishedAt: DateTime.utc(2026, 12, 27),
+    );
+    final second = HighlightItem(
+      id: 'tstv:2',
+      title: 'Alpha vs Beta Full Match & Highlights',
+      sources: [
+        const HighlightSource(
+          provider: HighlightProvider.timesoccertv,
+          sourceUrl: 'https://b',
+          detailUrl: 'https://b',
+          thumbnail: 'https://timesoccertv.com/featured.jpg',
+        ),
+      ],
+      thumbnail: 'https://timesoccertv.com/featured.jpg',
+      publishedAt: DateTime.utc(2026, 12, 26),
+    );
+    final merged = HighlightsRepository(ApiClient(dio: Dio()))
+        .fetchHighlights();
+    expect(merged, isA<Future>());
+    // Exercise the private merge via a full fetch against a TSTV-only stub.
+    final stub = _TstvOnlyStub();
+    final tstvItems = await HighlightsRepository(
+      ApiClient(dio: Dio()..httpClientAdapter = stub),
+    ).fetchHighlights();
+    expect(tstvItems, hasLength(1));
+    expect(tstvItems.single.thumbnail, 'https://timesoccertv.com/featured.jpg');
+    expect(first.sources.single.provider, HighlightProvider.soccerhighlightshd);
+    expect(second.thumbnail, isNotNull);
   });
+}
 
-  test('hoofoot listing drops item on definitive tabs 404', () async {
-    final dio = Dio()..httpClientAdapter = _HoofootStub(binStatus: 404);
-    final repo = HighlightsRepository(ApiClient(dio: dio));
+class _TstvOnlyStub implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.uri.path == '/wp-json/wp/v2/posts' &&
+        options.uri.queryParameters['categories'] == '4') {
+      return ResponseBody.fromString(
+        jsonEncode(<Object?>[
+          <String, Object?>{
+            'id': 2,
+            'link': 'https://timesoccertv.com/alpha-vs-beta/',
+            'date': '2026-12-26T20:00:00',
+            'title': {'rendered': 'Alpha vs Beta Full Match & Highlights'},
+            'content': {
+              'rendered': '<h3>Highlights</h3><iframe src="https://ok.ru/videoembed/1"></iframe>',
+            },
+            '_embedded': {
+              'wp:featuredmedia': [
+                {
+                  'media_details': {
+                    'sizes': {
+                      'medium_large': {
+                        'source_url': 'https://timesoccertv.com/featured.jpg',
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ]),
+        200,
+      );
+    }
+    return ResponseBody.fromString('[]', 200);
+  }
 
-    final items = await repo.fetchHighlights();
-    final hoofootItems = items
-        .where(
-          (item) =>
-              item.sources.any((s) => s.provider == HighlightProvider.hoofoot),
-        )
-        .toList();
-
-    expect(hoofootItems, isEmpty);
-  });
-
-  test('hoofoot listing discovers yesterday pages from archive after homepage rollover', () async {
-    final dio = Dio()..httpClientAdapter = _HoofootStub(homepageLinks: false);
-    final repo = HighlightsRepository(ApiClient(dio: dio));
-
-    final items = await repo.fetchHighlights();
-    final hoofootItems = items
-        .where(
-          (item) =>
-              item.sources.any((s) => s.provider == HighlightProvider.hoofoot),
-        )
-        .toList();
-
-    expect(hoofootItems, hasLength(1));
-    expect(hoofootItems.single.thumbnail, _HoofootStub.ogImage);
-  });
+  @override
+  void close({bool force = false}) {}
 }

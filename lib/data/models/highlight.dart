@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-enum HighlightProvider { timesoccertv, hoofoot }
+enum HighlightProvider { timesoccertv, soccerhighlightshd }
 
 /// One provider's version of a match recap. Playback URLs are resolved lazily
 /// at play time because these hosts use short-lived tokens.
@@ -21,12 +21,12 @@ class HighlightSource extends Equatable {
 
   String get label => switch (provider) {
     HighlightProvider.timesoccertv => 'Time Soccer TV',
-    HighlightProvider.hoofoot => 'Hoofoot',
+    HighlightProvider.soccerhighlightshd => 'SoccerHighlightsHD',
   };
 
   String get shortLabel => switch (provider) {
     HighlightProvider.timesoccertv => 'TSTV',
-    HighlightProvider.hoofoot => 'Hoofoot',
+    HighlightProvider.soccerhighlightshd => 'SHD',
   };
 
   @override
