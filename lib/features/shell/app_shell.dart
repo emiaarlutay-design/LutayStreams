@@ -276,17 +276,6 @@ class _TvShellState extends State<_TvShell> {
     return firstAny != null;
   }
 
-  /// True when [primary] is at or above the content area's top edge, meaning
-  /// there is no UI above it and UP must leave for the top navigation bar.
-  /// Uses the content rect (not other descendants) because an AppBar refresh
-  /// button is the topmost focusable control but sits in its own focus scope.
-  /// True for a focus node inside the routed page's AppBar (e.g. the centered
-  /// TV Refresh button), whose focus scope is a sibling of [_contentNode].
-  bool _isInAppBar(FocusNode primary) =>
-      primary.rect.top < _contentNode.rect.top + 4 &&
-      primary.rect.width > 0 &&
-      primary.rect.height > 0;
-
   bool _isTopmostInContent(FocusNode primary) {
     final contentTop = _contentNode.rect.top;
     final myTop = primary.rect.top;
@@ -317,13 +306,6 @@ class _TvShellState extends State<_TvShell> {
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final primary = FocusManager.instance.primaryFocus;
-    // The centred TV Refresh on Home / Highlights lives in the page's AppBar
-    // focus scope (a sibling of _contentNode); UP there goes to the top bar.
-    if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
-        primary?.debugLabel == 'tv-refresh') {
-      _focusNav(_selectedNavIndex(_entries), _entries);
-      return KeyEventResult.handled;
-    }
     final entries = _entries;
     final hasRealFocus =
         primary != null &&
@@ -369,15 +351,21 @@ class _TvShellState extends State<_TvShell> {
       }
     }
 
+    // Any focus outside the content subtree and outside the top bar (the
+    // centred AppBar Refresh on Home/Highlights, or any other page chrome)
+    // must hand UP straight to the top navigation bar. No debugLabel or pixel
+    // threshold: safe on every TV size and SafeArea inset.
     if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
         primary != null &&
-        (_isInContent(primary) || _isInAppBar(primary))) {
-      // From the AppBar (centred TV Refresh), UP goes straight to the top
-      // navigation bar — never down into Home's filter pills.
-      if (_isInAppBar(primary)) {
-        _focusNav(_selectedNavIndex(entries), entries);
-        return KeyEventResult.handled;
-      }
+        _navIndexOf(primary) == null &&
+        !_isInContent(primary)) {
+      _focusNav(_selectedNavIndex(entries), entries);
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        primary != null &&
+        _isInContent(primary)) {
       final pillFocused = <FocusNode>[
         primary,
         ...primary.ancestors,
@@ -387,12 +375,28 @@ class _TvShellState extends State<_TvShell> {
         return KeyEventResult.handled;
       }
       // Hand off to the top bar when there is no focusable content above the
-      // current node (not a fixed pixel threshold — Settings' section cards
-      // put the first control ~60px below the content edge, which trapped UP).
+      // current node (Settings' section cards put the first control ~60px
+      // below the content edge, so a fixed pixel threshold trapped UP).
       if (primary == _contentNode || _isTopmostInContent(primary)) {
-        // On Home, UP from the first card row lands on the status filter
-        // pills so Live / Today / Upcoming are reachable and selectable.
-        if (_focusFilterPill()) return KeyEventResult.handled;
+        // On Home, UP from the card grid lands on the status filter pills so
+        // Live / Today / Upcoming are selectable. Coming from the AppBar
+        // refresh button (above the pills) must NOT bounce back down into
+        // them — go straight to the top navigation bar.
+        final pillTops = <double>[
+          for (final node in _contentNode.descendants)
+            if (node.canRequestFocus &&
+                node.debugLabel == 'filter-pill' &&
+                node.rect.height > 0)
+              node.rect.top,
+        ];
+        final pillTop = pillTops.isEmpty
+            ? null
+            : pillTops.reduce((a, b) => a < b ? a : b);
+        final fromBelowPills =
+            pillTop != null && primary.rect.top > pillTop + 4;
+        if (fromBelowPills && _focusFilterPill()) {
+          return KeyEventResult.handled;
+        }
         _focusNav(_selectedNavIndex(entries), entries);
         return KeyEventResult.handled;
       }
