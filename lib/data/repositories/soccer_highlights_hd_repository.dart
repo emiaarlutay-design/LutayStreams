@@ -25,10 +25,13 @@ abstract final class SoccerHighlightsHDRepository {
   static Future<List<HighlightItem>> fetchHighlights(ApiClient api) async {
     final posts = <Map<String, dynamic>>[];
     for (var page = 1; page <= 10; page++) {
-      final text = await api.getText(
-        '$_posts$page',
-        headers: _headers,
-      );
+      String text;
+      try {
+        text = await api.getText('$_posts$page', headers: _headers);
+      } catch (_) {
+        // A transient failure on a later page must keep earlier recaps.
+        break;
+      }
       final decoded = jsonDecode(text);
       if (decoded is! List || decoded.isEmpty) break;
       for (final row in decoded) {
@@ -40,7 +43,10 @@ abstract final class SoccerHighlightsHDRepository {
     for (final post in posts) {
       final id = post['id']?.toString();
       final link = post['link']?.toString();
-      if (id == null || id.isEmpty || link == null || !link.startsWith('http')) {
+      if (id == null ||
+          id.isEmpty ||
+          link == null ||
+          !link.startsWith('http')) {
         continue;
       }
       final title = _text(post['title']);
@@ -177,7 +183,9 @@ abstract final class SoccerHighlightsHDRepository {
   static String _text(Object? field) {
     if (field == null) return '';
     if (field is List && field.isNotEmpty) field = field.first;
-    final rendered = field is Map ? field['rendered']?.toString() ?? '' : field.toString();
+    final rendered = field is Map
+        ? field['rendered']?.toString() ?? ''
+        : field.toString();
     return _unescape(rendered.replaceAll(RegExp(r'<[^>]+>'), '')).trim();
   }
 }

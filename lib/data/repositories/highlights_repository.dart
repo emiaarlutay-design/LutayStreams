@@ -42,8 +42,9 @@ class HighlightsRepository {
 
   Future<List<HighlightItem>> fetchHighlights() async {
     final results = await Future.wait<List<HighlightItem>>([
-      SoccerHighlightsHDRepository.fetchHighlights(_api),
-      _timeSoccer(),
+      SoccerHighlightsHDRepository.fetchHighlights(_api)
+          .catchError((Object _) => <HighlightItem>[]),
+      _timeSoccer().catchError((Object _) => <HighlightItem>[]),
     ]);
     final merged = _mergeByMatch(results.expand((items) => items).toList());
     merged.sort((a, b) {

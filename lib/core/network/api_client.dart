@@ -112,12 +112,7 @@ class ApiClient {
     CancelToken? cancelToken,
     bool relayFallback = false,
   }) async {
-    try {
-      final response = await _getWithTimeoutRetry<dynamic>(
-        url,
-        Options(headers: headers),
-        cancelToken,
-      );
+    Future<dynamic> decode(Response<dynamic> response) async {
       final data = response.data;
       // Hosts like raw.githubusercontent.com serve .json files as
       // text/plain, so Dio hands back the raw String instead of decoding
@@ -134,10 +129,28 @@ class ApiClient {
         }
       }
       return data;
-    } on DioException {
+    }
+
+    try {
+      final response = await _getWithTimeoutRetry<dynamic>(
+        url,
+        Options(headers: headers),
+        cancelToken,
+      );
+      return await decode(response);
+    } on DioException catch (error) {
+      // Some origins answer plain HTTP on :443 (WRONG_VERSION_NUMBER).
+      // Match getText's downgrade retry before trying a relay or failing.
+      if (url.startsWith('https://') && _isTlsMismatch(error)) {
+        final downgraded = await _getWithTimeoutRetry<dynamic>(
+          url.replaceFirst('https://', 'http://'),
+          Options(headers: headers),
+          cancelToken,
+        );
+        return await decode(downgraded);
+      }
       if (!relayFallback) rethrow;
-      // Some origins answer plain HTTP on :443, which Dart reports as a TLS
-      // handshake error. r.jina.ai can still read the JSON over plain HTTP.
+      // r.jina.ai can still read JSON from hosts with a broken TLS setup.
       final text = await _getWithTimeoutRetry<String>(
         SourceEndpoints.relayFor(url),
         Options(
