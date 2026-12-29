@@ -8,7 +8,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/network/dami_tv_proxy.dart';
 import '../../core/platform/platform_detector.dart';
-import '../../core/router/app_router.dart';
 import '../../data/models/sport_event.dart';
 import '../../data/models/stream_source.dart';
 import '../../domain/providers.dart';
@@ -67,7 +66,6 @@ class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
                     c.setActive(index);
                   }
                 },
-                onOpenPlayer: (index) => _openPanePlayer(context, ref, index),
                 onChangeSource: (index) =>
                     _openSourceSheet(context, ref, index),
               ),
@@ -161,56 +159,6 @@ class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
     );
     _gridKey.currentState?.resumeUiTimer();
   }
-
-  /// Opens the tapped match in the fullscreen player at the pane's current
-  /// source. Pane audio is suspended while the player is open and restored
-  /// to this pane on return.
-  Future<void> _openPanePlayer(
-    BuildContext context,
-    WidgetRef ref,
-    int index,
-  ) async {
-    final controller = ref.read(multiviewProvider);
-    if (index < 0 || index >= controller.panes.length) return;
-    final pane = controller.panes[index];
-    controller.clearActive();
-    _gridKey.currentState?.pauseUiTimer();
-
-    List<StreamSource> streams;
-    try {
-      streams = await ref.read(resolvedStreamsProvider(pane.event.id).future);
-    } catch (_) {
-      streams = const <StreamSource>[];
-    }
-    if (!context.mounted) return;
-    final initialStreams = streams.isEmpty
-        ? <StreamSource>[pane.source]
-        : streams;
-    var initialIndex = initialStreams.indexWhere(
-      (s) =>
-          s.id == pane.source.id ||
-          (s.url.isNotEmpty && s.url == pane.source.url),
-    );
-    if (initialIndex < 0) initialIndex = 0;
-
-    await context.push(
-      '/player',
-      extra: PlayerRouteArgs(
-        event: pane.event,
-        streams: initialStreams,
-        initialIndex: initialIndex,
-      ),
-    );
-    if (!context.mounted) return;
-    _gridKey.currentState?.resumeUiTimer();
-    final current = ref.read(multiviewProvider);
-    final restored = current.panes.indexWhere((p) => p.id == pane.id);
-    if (restored >= 0) {
-      current.setActive(restored);
-    } else if (current.panes.isNotEmpty) {
-      current.setActive(0);
-    }
-  }
 }
 
 enum _MvTargetKind { top, pane, button }
@@ -237,7 +185,6 @@ class _MultiviewGrid extends ConsumerStatefulWidget {
     required this.onAdd,
     required this.onRemove,
     required this.onToggleAudio,
-    required this.onOpenPlayer,
     required this.onChangeSource,
     super.key,
   });
@@ -246,7 +193,6 @@ class _MultiviewGrid extends ConsumerStatefulWidget {
   final VoidCallback onAdd;
   final void Function(int index) onRemove;
   final void Function(int index) onToggleAudio;
-  final void Function(int index) onOpenPlayer;
   final void Function(int index) onChangeSource;
 
   @override
@@ -542,7 +488,6 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
       isAudible: controller.activeIndex == index,
       showUi: _uiVisible,
       onKeyActivity: _revealUi,
-      onOpenPlayer: () => widget.onOpenPlayer(index),
       onRemove: () => widget.onRemove(index),
       onChangeSource: () => widget.onChangeSource(index),
       onToggleAudio: () => widget.onToggleAudio(index),
@@ -973,7 +918,6 @@ class _PaneTile extends ConsumerStatefulWidget {
     required this.isAudible,
     required this.showUi,
     required this.onKeyActivity,
-    required this.onOpenPlayer,
     required this.onRemove,
     required this.onChangeSource,
     required this.onToggleAudio,
@@ -990,7 +934,6 @@ class _PaneTile extends ConsumerStatefulWidget {
   /// False when the 5s idle timer faded out all pane chrome.
   final bool showUi;
   final VoidCallback onKeyActivity;
-  final VoidCallback onOpenPlayer;
   final VoidCallback onRemove;
   final VoidCallback onChangeSource;
   final VoidCallback onToggleAudio;
@@ -1170,13 +1113,14 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
         if (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.select ||
             event.logicalKey == LogicalKeyboardKey.space) {
-          widget.onOpenPlayer();
+          // CENTER on a pane reveals its buttons; it never opens the player.
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
       child: GestureDetector(
-        onTap: widget.onOpenPlayer,
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onKeyActivity,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
@@ -1218,52 +1162,55 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
               AnimatedOpacity(
                 opacity: widget.showUi ? 1 : 0,
                 duration: const Duration(milliseconds: 220),
-                child: IgnorePointer(
-                  ignoring: !widget.showUi,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 8,
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          color: Colors.black54,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
+                // Never IgnorePointer the whole pane: that would swallow the
+                // tap meant to bring the buttons back. Only the button row
+                // itself is ignored while hidden.
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        color: Colors.black54,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (streamName.isNotEmpty)
                               Text(
-                                title,
+                                streamName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white70,
+                                  fontSize: 10,
                                 ),
                               ),
-                              if (streamName.isNotEmpty)
-                                Text(
-                                  streamName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
                       ),
-                      Positioned(
-                        left: 6,
-                        bottom: 6,
-                        right: 6,
+                    ),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      right: 6,
+                      child: IgnorePointer(
+                        ignoring: !widget.showUi,
                         child: Row(
                           children: [
                             _PaneCornerButton(
@@ -1297,8 +1244,8 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],

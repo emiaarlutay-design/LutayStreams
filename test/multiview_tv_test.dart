@@ -86,6 +86,15 @@ const _source = StreamSource(
   providerId: 'test',
 );
 
+class _RouteObserver extends NavigatorObserver {
+  final List<String> pushed = <String>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushed.add(route.settings.name ?? 'unnamed');
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   BetterPlayerPlatform.instance = _FakeBetterPlayerPlatform();
@@ -192,6 +201,73 @@ void main() {
     for (final ratio in aspectRatios) {
       expect(ratio.aspectRatio, closeTo(16 / 9, 0.001));
     }
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('tapping a pane shows buttons and never opens the player', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    final controller = MultiviewController();
+    controller.add(_event('e0', 'Match 0'), _source);
+    controller.add(_event('e1', 'Match 1'), _source);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final api = ApiClient(dio: Dio());
+    final observer = _RouteObserver();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWith((ref) async* {
+            yield DateTime.utc(2026, 12, 26, 20);
+          }),
+          eventsProvider.overrideWith((ref) async => <SportEvent>[]),
+          streamResolverProvider.overrideWithValue(_FakeStreamResolver(api)),
+          multiviewProvider.overrideWith((ref) => controller),
+        ],
+        child: MaterialApp(
+          navigatorObservers: [observer],
+          home: const MultiviewScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Hide the chrome, then tap the pane surface.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .every((w) => w.opacity == 0),
+      isTrue,
+    );
+    // Tap near the middle of the first pane (away from its corner buttons).
+    final paneRect = tester
+        .widgetList<GestureDetector>(find.byType(GestureDetector))
+        .map((gd) => tester.getRect(find.byWidget(gd)))
+        .firstWhere((rect) => rect.width > 300 && rect.height > 150);
+    await tester.tapAt(Offset(paneRect.center.dx, paneRect.top + 60));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .any((w) => w.opacity == 1),
+      isTrue,
+      reason: 'tap reveals pane buttons',
+    );
+    expect(
+      observer.pushed.where((r) => r.contains('player')),
+      isEmpty,
+      reason: 'tap never opens the player',
+    );
+
     await tester.pump(const Duration(seconds: 20));
     await tester.pump(const Duration(seconds: 20));
   });
