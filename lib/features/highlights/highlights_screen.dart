@@ -10,9 +10,10 @@ import '../../data/models/sport_event.dart';
 import '../../data/models/stream_source.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../domain/providers.dart';
+import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/feedback_states.dart' show EmptyState;
 
-/// Focus node for the centred TV Refresh button, so the TV shell can route
+/// Focus node for the TV Refresh button, so the TV shell can route
 /// UP from it back to the top navigation bar.
 final FocusNode _tvRefreshNode = FocusNode(debugLabel: 'tv-refresh');
 
@@ -38,32 +39,24 @@ class HighlightsScreen extends ConsumerWidget {
     }
 
     final highlights = ref.watch(highlightsProvider);
-    final forceTv = ref.watch(
-      settingsProvider.select((settings) => settings.forceTvLayout),
-    );
-    final isWide = MediaQuery.sizeOf(context).shortestSide >= 480 || forceTv;
     return Scaffold(
       appBar: AppBar(
-        centerTitle: isWide,
-        title: isWide
-            ? Center(
-                child: IconButton(
-                  focusNode: _tvRefreshNode,
-                  tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh_outlined),
-                  onPressed: () => ref.invalidate(highlightsProvider),
-                ),
-              )
-            : const Text('Highlights'),
-        actions: isWide
-            ? const <Widget>[]
-            : [
-                IconButton(
-                  tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh_outlined),
-                  onPressed: () => ref.invalidate(highlightsProvider),
-                ),
-              ],
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppLogo(size: 34),
+            SizedBox(width: 10),
+            Text('LutayStreams'),
+          ],
+        ),
+        actions: [
+          IconButton(
+            focusNode: _tvRefreshNode,
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_outlined),
+            onPressed: () => ref.invalidate(highlightsProvider),
+          ),
+        ],
       ),
       body: highlights.when(
         loading: () => const _HighlightGridSkeleton(),

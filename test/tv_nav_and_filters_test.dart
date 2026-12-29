@@ -103,7 +103,7 @@ void main() {
     expect(container.read(homeStatusFilterProvider), HomeStatusFilter.live);
   });
 
-  testWidgets('TV refresh button is centred and UP reaches the top nav bar', (
+  testWidgets('TV logo left, refresh right, UP still reaches top nav bar', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1600, 900);
@@ -121,11 +121,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // TV refresh button sits at the horizontal centre of the screen.
+    // Brand crest on the left, Refresh on the right.
+    final logo = tester.getCenter(find.byType(AppLogo));
     final refresh = tester.getCenter(find.byTooltip('Refresh'));
-    expect((refresh.dx - 800).abs(), lessThan(24));
+    expect(logo.dx, lessThan(200));
+    expect(refresh.dx, greaterThan(1400));
 
-    // Focus the centred TV Refresh button, then press UP.
+    // Focus the right-hand TV Refresh button, then press UP.
     final refreshFocus = tester
         .widgetList<Focus>(find.byType(Focus))
         .map((f) => f.focusNode)

@@ -54,36 +54,23 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        // On TV the top navigation bar already names the section, so the
-        // refresh control sits centered at the top instead of on the right.
-        centerTitle: isWide,
-        title: isWide
-            ? Center(
-                child: IconButton(
-                  focusNode: _tvRefreshNode,
-                  tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh_outlined),
-                  onPressed: () => ref.invalidate(eventsProvider),
-                ),
-              )
-            : const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppLogo(size: 34),
-                  SizedBox(width: 10),
-                  Text('LutayStreams'),
-                ],
-              ),
-        actions: isWide
-            ? const <Widget>[]
-            : [
-                IconButton(
-                  tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh_outlined),
-                  onPressed: () => ref.invalidate(eventsProvider),
-                ),
-                const SizedBox(width: 6),
-              ],
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppLogo(size: 34),
+            SizedBox(width: 10),
+            Text('LutayStreams'),
+          ],
+        ),
+        actions: [
+          IconButton(
+            focusNode: _tvRefreshNode,
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_outlined),
+            onPressed: () => ref.invalidate(eventsProvider),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
