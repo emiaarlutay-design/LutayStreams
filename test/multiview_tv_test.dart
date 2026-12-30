@@ -296,10 +296,11 @@ void main() {
     await tester.pump();
     expect(controller.activeIndex, 2);
 
-    // Pressing audio on the same pane mutes all panes.
+    // Pressing audio on the already-audible pane keeps exactly one pane
+    // audible — never silently mutes every pane.
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
-    expect(controller.activeIndex, -1);
+    expect(controller.activeIndex, 2);
 
     await tester.pump(const Duration(seconds: 20));
     await tester.pump(const Duration(seconds: 20));

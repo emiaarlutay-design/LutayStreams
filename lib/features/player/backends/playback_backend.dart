@@ -69,6 +69,8 @@ abstract class PlaybackBackend {
     required Map<String, String> headers,
     bool live = false,
     String? clearKeyJson,
+    bool mixWithOthers = false,
+    double volume = 1.0,
   });
 
   Future<void> play();
@@ -119,6 +121,8 @@ final class BetterPlaybackBackend implements PlaybackBackend {
     required Map<String, String> headers,
     bool live = false,
     String? clearKeyJson,
+    bool mixWithOthers = false,
+    double volume = 1.0,
   }) async {
     // Tear down the previous controller but keep the event stream alive: this
     // backend instance may be reopened while its listener still subscribes.
@@ -172,6 +176,13 @@ final class BetterPlaybackBackend implements PlaybackBackend {
     _listener = listener;
     _controller = controller;
     controller.addEventsListener(listener);
+    // Apply audio attributes and volume before the first play(): otherwise
+    // ExoPlayer takes audio focus at full volume and can pause sibling panes
+    // before Multiview's mix/volume settings are applied.
+    try {
+      if (mixWithOthers) controller.setMixWithOthers(true);
+      controller.setVolume(volume.clamp(0.0, 1.0));
+    } catch (_) {}
     // A fast/cached source can fail before the listener is attached. Check the
     // engine snapshot as well, otherwise open() hangs until the timeout.
     final snapshot = controller.playerValue;
@@ -300,6 +311,8 @@ final class VideoPlaybackBackend implements PlaybackBackend {
     required Map<String, String> headers,
     bool live = false,
     String? clearKeyJson,
+    bool mixWithOthers = false,
+    double volume = 1.0,
   }) async {
     // The video_player fallback cannot run a ClearKey session; the open
     // will fail at the decrypt step and the player fails over to the next

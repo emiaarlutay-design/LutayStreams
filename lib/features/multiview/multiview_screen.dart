@@ -58,14 +58,11 @@ class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
                 onBack: () => context.pop(),
                 onAdd: () => _openPicker(context),
                 onRemove: (index) => ref.read(multiviewProvider).remove(index),
-                onToggleAudio: (index) {
-                  final c = ref.read(multiviewProvider);
-                  if (c.activeIndex == index) {
-                    c.clearActive();
-                  } else {
-                    c.setActive(index);
-                  }
-                },
+                // Exactly one pane is audible at all times. Pressing the
+                // already-audible pane's button is a no-op rather than
+                // muting every pane (which left Multiview silently playing).
+                onToggleAudio: (index) =>
+                    ref.read(multiviewProvider).setActive(index),
                 onChangeSource: (index) =>
                     _openSourceSheet(context, ref, index),
               ),
@@ -1107,6 +1104,10 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     if (!mounted || seq != _openSeq || _failed) return;
     final backend = _backend;
     if (backend == null || !backend.isInitialized) return;
+    // Re-assert the pane's volume on every watchdog tick: an HLS discontinuity
+    // or track change can rebuild the AudioTrack at full volume, which would
+    // otherwise make two panes audible at once (or leave the active one mute).
+    unawaited(backend.setVolume(widget.isAudible ? 1 : 0));
     final position = backend.position;
     if (_lastPosition != null && position > _lastPosition!) {
       _lastPosition = position;
@@ -1188,6 +1189,8 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
         clearKeyJson: source.hasClearKey
             ? clearKeyJsonFromLicense(source.drmLicense)
             : null,
+        mixWithOthers: true,
+        volume: widget.isAudible ? 1 : 0,
       );
       if (seq != _openSeq || !mounted) {
         backend.dispose();
