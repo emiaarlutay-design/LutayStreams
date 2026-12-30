@@ -7,6 +7,7 @@ import '../../core/platform/platform_detector.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../domain/providers.dart';
 import '../../shared/widgets/app_loading_screen.dart';
+import 'tv_nav_focus.dart';
 
 class _Destination {
   const _Destination(this.path, this.label, this.icon, this.selectedIcon);
@@ -195,7 +196,15 @@ class _TvShellState extends State<_TvShell> {
   final FocusNode _contentNode = FocusNode(debugLabel: 'shell-content');
 
   @override
+  void initState() {
+    super.initState();
+    tvNavFocusRequest.value = () =>
+        _focusNav(_selectedNavIndex(_entries), _entries);
+  }
+
+  @override
   void dispose() {
+    tvNavFocusRequest.value = null;
     for (final node in _navNodes) {
       node.dispose();
     }
@@ -281,7 +290,13 @@ class _TvShellState extends State<_TvShell> {
     final myTop = primary.rect.top;
     if (myTop <= contentTop + 4) return true;
     for (final descendant in _contentNode.descendants) {
-      if (descendant == primary || !descendant.canRequestFocus) continue;
+      // Ignore focus *scopes* (route/Navigator scopes span the whole screen
+      // and are never visual controls) — only real leaf focusables count.
+      if (descendant == primary ||
+          descendant is FocusScopeNode ||
+          !descendant.canRequestFocus) {
+        continue;
+      }
       final rect = descendant.rect;
       if (rect.width <= 0 || rect.height <= 0) continue;
       if (rect.top < myTop - 4) return false;
@@ -289,10 +304,13 @@ class _TvShellState extends State<_TvShell> {
     return true;
   }
 
+  bool _isFilterPill(FocusNode node) => tvFilterPillNodes.value.any(
+    (pill) => pill == node || pill == node.parent,
+  );
+
   bool _focusFilterPill() {
     for (final descendant in _contentNode.descendants) {
-      if (descendant.canRequestFocus &&
-          descendant.debugLabel == 'filter-pill') {
+      if (descendant.canRequestFocus && _isFilterPill(descendant)) {
         descendant.requestFocus();
         return true;
       }
@@ -369,7 +387,7 @@ class _TvShellState extends State<_TvShell> {
       final pillFocused = <FocusNode>[
         primary,
         ...primary.ancestors,
-      ].any((n) => n.debugLabel == 'filter-pill');
+      ].any(_isFilterPill);
       if (pillFocused) {
         _focusNav(_selectedNavIndex(entries), entries);
         return KeyEventResult.handled;
@@ -385,7 +403,7 @@ class _TvShellState extends State<_TvShell> {
         final pillTops = <double>[
           for (final node in _contentNode.descendants)
             if (node.canRequestFocus &&
-                node.debugLabel == 'filter-pill' &&
+                _isFilterPill(node) &&
                 node.rect.height > 0)
               node.rect.top,
         ];

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +11,7 @@ import '../../data/models/sport_event.dart';
 import '../../data/models/stream_source.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../domain/providers.dart';
+import '../shell/tv_nav_focus.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/feedback_states.dart' show EmptyState;
 
@@ -50,11 +52,21 @@ class HighlightsScreen extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
-            focusNode: _tvRefreshNode,
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_outlined),
-            onPressed: () => ref.invalidate(highlightsProvider),
+          Focus(
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                tvNavFocusRequest.value?.call();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: IconButton(
+              focusNode: _tvRefreshNode,
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_outlined),
+              onPressed: () => ref.invalidate(highlightsProvider),
+            ),
           ),
         ],
       ),

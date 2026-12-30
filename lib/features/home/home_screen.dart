@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shell/tv_nav_focus.dart';
+
 import '../../core/constants/league_badges.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/sport_event.dart';
@@ -63,11 +65,21 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
-            focusNode: _tvRefreshNode,
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_outlined),
-            onPressed: () => ref.invalidate(eventsProvider),
+          Focus(
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                tvNavFocusRequest.value?.call();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: IconButton(
+              focusNode: _tvRefreshNode,
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_outlined),
+              onPressed: () => ref.invalidate(eventsProvider),
+            ),
           ),
           const SizedBox(width: 6),
         ],
@@ -377,7 +389,16 @@ class _FilterPillState extends State<_FilterPill> {
   bool _focused = false;
 
   @override
+  void initState() {
+    super.initState();
+    tvFilterPillNodes.value = <FocusNode>{...tvFilterPillNodes.value, _node};
+  }
+
+  @override
   void dispose() {
+    tvFilterPillNodes.value = <FocusNode>{
+      ...tvFilterPillNodes.value.where((node) => node != _node),
+    };
     _node.dispose();
     super.dispose();
   }
