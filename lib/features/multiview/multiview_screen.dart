@@ -473,28 +473,65 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     final controller = ref.watch(multiviewProvider);
     final panes = controller.panes;
     _syncNodes(panes.length);
-    final canAdd = !controller.isFull;
-
     return Focus(
       focusNode: _gridNode,
       onKeyEvent: _handleKey,
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          _mvTopBar(
-            context: context,
-            onBack: widget.onBack,
-            onAdd: widget.onAdd,
-            backNode: _backNode,
-            addNode: canAdd ? _addNode : null,
-            canAdd: canAdd,
-          ),
-          Expanded(
+          Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(4),
               child: _buildPaneGrid(panes, controller),
             ),
           ),
+          _buildOverlayControls(controller),
         ],
+      ),
+    );
+  }
+
+  /// Transparent pill buttons float over the streams instead of reserving a
+  /// separate top bar, so every pixel of the screen belongs to the feeds.
+  /// They fade with the rest of the pane chrome after 5s idle.
+  Widget _buildOverlayControls(MultiviewController controller) {
+    return Positioned.fill(
+      child: AnimatedOpacity(
+        opacity: _uiVisible ? 1 : 0,
+        duration: const Duration(milliseconds: 220),
+        child: IgnorePointer(
+          ignoring: !_uiVisible,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _TopButton(
+                    focusNode: _backNode,
+                    icon: Icons.arrow_back,
+                    label: 'Back',
+                    tooltip: 'Back',
+                    onPressed: widget.onBack,
+                    debugLabel: 'mv-top-back',
+                    pill: true,
+                  ),
+                  const Spacer(),
+                  if (!controller.isFull)
+                    _TopButton(
+                      focusNode: _addNode,
+                      icon: Icons.add,
+                      tooltip: 'Add a match',
+                      onPressed: widget.onAdd,
+                      debugLabel: 'mv-top-add',
+                      pill: true,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -519,28 +556,9 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     List<MultiviewPane> panes,
     MultiviewController controller,
   ) {
-    // Two panes: side-by-side 16:9 rectangles centred vertically. Giving each
-    // half the full screen height made them squares and cropped the 16:9 feed
-    // (scoreboards cut off). The 16:9 AspectRatio keeps both feeds complete.
-    if (panes.length == 2) {
-      Widget slot(int index) => Center(
-        child: SizedBox(
-          width: double.infinity,
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: _paneTile(index, controller),
-          ),
-        ),
-      );
-      return Row(
-        children: [
-          Expanded(child: slot(0)),
-          const SizedBox(width: 8),
-          Expanded(child: slot(1)),
-        ],
-      );
-    }
-
+    // Every pane takes the full available cell; each feed is fitted inside it
+    // with BoxFit.contain at its *actual* aspect ratio, so streams are as
+    // large as the screen allows without stretching or cropping scoreboards.
     final columns = _columns;
     final rows = <Widget>[];
     for (var row = 0; row < (panes.length / columns).ceil(); row++) {
@@ -548,10 +566,10 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
       for (var col = 0; col < columns; col++) {
         final index = row * columns + col;
         if (index >= panes.length) continue;
-        if (col > 0) rowPanes.add(const SizedBox(width: 8));
+        if (col > 0) rowPanes.add(const SizedBox(width: 6));
         rowPanes.add(Expanded(child: _paneTile(index, controller)));
       }
-      if (row > 0) rows.add(const SizedBox(height: 8));
+      if (row > 0) rows.add(const SizedBox(height: 6));
       rows.add(
         Expanded(
           child: Row(
@@ -566,60 +584,6 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
       children: rows,
     );
   }
-
-  Widget _mvTopBar({
-    required BuildContext context,
-    required VoidCallback onBack,
-    required VoidCallback? onAdd,
-    required FocusNode? backNode,
-    required FocusNode? addNode,
-    required bool canAdd,
-  }) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 68,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                _TopButton(
-                  focusNode: backNode,
-                  icon: Icons.arrow_back,
-                  tooltip: 'Back',
-                  onPressed: onBack,
-                  debugLabel: 'mv-top-back',
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Multiview',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (canAdd && onAdd != null)
-                  _TopButton(
-                    focusNode: addNode,
-                    icon: Icons.add,
-                    tooltip: 'Add a match',
-                    onPressed: onAdd,
-                    debugLabel: 'mv-top-add',
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _TopButton extends StatefulWidget {
@@ -629,6 +593,8 @@ class _TopButton extends StatefulWidget {
     required this.onPressed,
     required this.debugLabel,
     this.focusNode,
+    this.label,
+    this.pill = false,
   });
 
   final IconData icon;
@@ -636,6 +602,8 @@ class _TopButton extends StatefulWidget {
   final VoidCallback onPressed;
   final String debugLabel;
   final FocusNode? focusNode;
+  final String? label;
+  final bool pill;
 
   @override
   State<_TopButton> createState() => _TopButtonState();
@@ -678,21 +646,56 @@ class _TopButtonState extends State<_TopButton> {
           onTap: widget.onPressed,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            width: 44,
-            height: 44,
+            width: widget.pill ? null : 44,
+            height: widget.pill ? 40 : 44,
+            padding: widget.pill && widget.label != null
+                ? const EdgeInsets.symmetric(horizontal: 14)
+                : widget.pill
+                ? const EdgeInsets.symmetric(horizontal: 10)
+                : EdgeInsets.zero,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _focused
-                  ? Colors.white.withValues(alpha: 0.18)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-              border: _focused
-                  ? Border.all(color: Colors.white, width: 2)
-                  : null,
-            ),
+            decoration: widget.pill
+                ? BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(
+                        alpha: _focused ? 1 : 0.75,
+                      ),
+                      width: _focused ? 2 : 1.5,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x66000000), blurRadius: 6),
+                    ],
+                  )
+                : BoxDecoration(
+                    color: _focused
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: _focused
+                        ? Border.all(color: Colors.white, width: 2)
+                        : null,
+                  ),
             child: Tooltip(
               message: widget.tooltip,
-              child: Icon(widget.icon, color: Colors.white),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(widget.icon, color: Colors.white, size: 20),
+                  if (widget.label != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      widget.label!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1215,6 +1218,12 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     if (mounted) setState(() => _initialising = false);
   }
 
+  static double _videoAspectRatio(PlaybackBackend? backend) {
+    final ratio = backend?.aspectRatio ?? 16 / 9;
+    if (!ratio.isFinite || ratio < 0.3 || ratio > 4) return 16 / 9;
+    return ratio;
+  }
+
   void _retryFromFirstSource() {
     if (!_failed) return;
     _sourceIndex = 0;
@@ -1251,140 +1260,144 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
         }
         return KeyEventResult.ignored;
       },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          widget.onKeyActivity();
-          _retryFromFirstSource();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          decoration: BoxDecoration(
-            color: Colors.black,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: widget.isAudible
-                  ? theme.colorScheme.onSurface
-                  : theme.dividerColor,
-              width: widget.isAudible ? 3 : 1,
+      child: SizedBox.expand(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            widget.onKeyActivity();
+            _retryFromFirstSource();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: widget.isAudible
+                    ? theme.colorScheme.onSurface
+                    : theme.dividerColor,
+                width: widget.isAudible ? 3 : 1,
+              ),
             ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              if (ready)
-                SizedBox.expand(
-                  child: FittedBox(
-                    // Never crop: contain keeps the whole 16:9 feed (including
-                    // scoreboards) visible regardless of the pane's shape.
-                    fit: BoxFit.contain,
-                    child: SizedBox(
-                      width: 320,
-                      height: 180,
-                      child: _cachedView ??= backend.buildView(),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              children: [
+                if (ready)
+                  SizedBox.expand(
+                    child: FittedBox(
+                      // Fit at the stream's real aspect ratio, never a hard-coded
+                      // 16:9 box: the feed fills every available pixel without
+                      // stretching or cropping scoreboards.
+                      fit: BoxFit.contain,
+                      child: SizedBox(
+                        width: 320,
+                        height: 320 / _videoAspectRatio(backend),
+                        child: _cachedView ??= backend.buildView(),
+                      ),
                     ),
+                  )
+                else if (_initialising)
+                  const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  )
+                else
+                  const Center(
+                    child: Icon(Icons.error_outline, color: Colors.white54),
                   ),
-                )
-              else if (_initialising)
-                const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                )
-              else
-                const Center(
-                  child: Icon(Icons.error_outline, color: Colors.white54),
-                ),
-              // Match name, stream name, and all three buttons fade together
-              // after 5s of no remote activity and return on any button press.
-              AnimatedOpacity(
-                opacity: widget.showUi ? 1 : 0,
-                duration: const Duration(milliseconds: 220),
-                // Never IgnorePointer the whole pane: that would swallow the
-                // tap meant to bring the buttons back. Only the button row
-                // itself is ignored while hidden.
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        color: Colors.black54,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (streamName.isNotEmpty)
+                // Match name, stream name, and all three buttons fade together
+                // after 5s of no remote activity and return on any button press.
+                AnimatedOpacity(
+                  opacity: widget.showUi ? 1 : 0,
+                  duration: const Duration(milliseconds: 220),
+                  // Never IgnorePointer the whole pane: that would swallow the
+                  // tap meant to bring the buttons back. Only the button row
+                  // itself is ignored while hidden.
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 8,
+                        // Clear the floating Back / Add pills at the top edge.
+                        top: 56,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          color: Colors.black54,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                streamName,
+                                title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 10,
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                          ],
+                              if (streamName.isNotEmpty)
+                                Text(
+                                  streamName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 6,
-                      bottom: 6,
-                      right: 6,
-                      child: IgnorePointer(
-                        ignoring: !widget.showUi,
-                        child: Row(
-                          children: [
-                            _PaneCornerButton(
-                              focusNode: buttons[0],
-                              icon: Icons.source_outlined,
-                              tooltip: 'Change source',
-                              onPressed: widget.onChangeSource,
-                              onKeyActivity: widget.onKeyActivity,
-                            ),
-                            const SizedBox(width: 8),
-                            _PaneCornerButton(
-                              focusNode: buttons[1],
-                              icon: widget.isAudible
-                                  ? Icons.volume_up
-                                  : Icons.volume_off,
-                              tooltip: widget.isAudible
-                                  ? 'Mute this match'
-                                  : 'Enable audio for this match',
-                              highlighted: widget.isAudible,
-                              onPressed: widget.onToggleAudio,
-                              onKeyActivity: widget.onKeyActivity,
-                            ),
-                            const Spacer(),
-                            _PaneCornerButton(
-                              focusNode: buttons[2],
-                              icon: Icons.close,
-                              tooltip: 'Remove from Multiview',
-                              onPressed: widget.onRemove,
-                              onKeyActivity: widget.onKeyActivity,
-                            ),
-                          ],
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        right: 6,
+                        child: IgnorePointer(
+                          ignoring: !widget.showUi,
+                          child: Row(
+                            children: [
+                              _PaneCornerButton(
+                                focusNode: buttons[0],
+                                icon: Icons.source_outlined,
+                                tooltip: 'Change source',
+                                onPressed: widget.onChangeSource,
+                                onKeyActivity: widget.onKeyActivity,
+                              ),
+                              const SizedBox(width: 8),
+                              _PaneCornerButton(
+                                focusNode: buttons[1],
+                                icon: widget.isAudible
+                                    ? Icons.volume_up
+                                    : Icons.volume_off,
+                                tooltip: widget.isAudible
+                                    ? 'Mute this match'
+                                    : 'Enable audio for this match',
+                                highlighted: widget.isAudible,
+                                onPressed: widget.onToggleAudio,
+                                onKeyActivity: widget.onKeyActivity,
+                              ),
+                              const Spacer(),
+                              _PaneCornerButton(
+                                focusNode: buttons[2],
+                                icon: Icons.close,
+                                tooltip: 'Remove from Multiview',
+                                onPressed: widget.onRemove,
+                                onKeyActivity: widget.onKeyActivity,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -185,7 +185,7 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   });
 
-  testWidgets('two panes are 16:9 rectangles and video is never cropped', (
+  testWidgets('panes maximize screen space and fit video without stretching', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -194,13 +194,30 @@ void main() {
     controller.add(_event('e1', 'Match 1'), _source);
     await pumpGrid(tester, controller);
 
-    final aspectRatios = tester
-        .widgetList<AspectRatio>(find.byType(AspectRatio))
+    // No separate top bar: the whole 1600x900 viewport belongs to the panes,
+    // with only a small 4px edge inset and a 6px gutter between them.
+    expect(find.text('Multiview'), findsNothing);
+    expect(find.text('Back'), findsOneWidget);
+    expect(find.byTooltip('Add a match'), findsOneWidget);
+    final paneRects = tester
+        .widgetList<Focus>(find.byType(Focus))
+        .where((f) => f.focusNode?.debugLabel?.startsWith('mv-pane-') == true)
+        .map((f) => tester.getRect(find.byWidget(f)))
         .toList();
-    expect(aspectRatios.length, 2);
-    for (final ratio in aspectRatios) {
-      expect(ratio.aspectRatio, closeTo(16 / 9, 0.001));
+    expect(paneRects.length, 2);
+    for (final rect in paneRects) {
+      expect(rect.width, closeTo(793, 2));
+      expect(rect.height, closeTo(892, 2));
     }
+    // Transparent pills sit at the top corners, not in a reserved bar.
+    final backRect = tester.getRect(
+      find.byWidget(
+        tester
+            .widgetList<Focus>(find.byType(Focus))
+            .firstWhere((f) => f.focusNode?.debugLabel == 'mv-top-back'),
+      ),
+    );
+    expect(backRect.top, lessThan(60));
     await tester.pump(const Duration(seconds: 20));
     await tester.pump(const Duration(seconds: 20));
   });
