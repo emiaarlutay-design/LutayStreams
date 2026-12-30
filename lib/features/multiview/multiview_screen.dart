@@ -131,7 +131,10 @@ class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
     _gridKey.currentState?.pauseUiTimer();
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const _AddMatchScreen()))
-        .whenComplete(() => _gridKey.currentState?.resumeUiTimer());
+        .whenComplete(() {
+          _gridKey.currentState?.resumeUiTimer();
+          _gridKey.currentState?.refocusGrid();
+        });
   }
 
   /// Source picker bar: swaps one pane's source without leaving Multiview.
@@ -158,6 +161,7 @@ class _MultiviewScreenState extends ConsumerState<MultiviewScreen> {
       ),
     );
     _gridKey.currentState?.resumeUiTimer();
+    _gridKey.currentState?.refocusGrid();
   }
 }
 
@@ -202,6 +206,7 @@ class _MultiviewGrid extends ConsumerStatefulWidget {
 class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
   static const _uiHideDelay = Duration(seconds: 5);
 
+  final FocusNode _gridNode = FocusNode(debugLabel: 'mv-grid');
   final FocusNode _backNode = FocusNode(debugLabel: 'mv-top-back');
   final FocusNode _addNode = FocusNode(debugLabel: 'mv-top-add');
   final List<FocusNode> _paneNodes = <FocusNode>[];
@@ -215,11 +220,21 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
   void initState() {
     super.initState();
     _armUiTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) => refocusGrid());
+  }
+
+  /// Keeps primary focus on a registered node in the grid after modal routes
+  /// (picker, source bar) and SnackBars come and go. Without this, key events
+  /// can be routed to an unrelated FocusScope and never reach [_handleKey].
+  void refocusGrid() {
+    if (!mounted) return;
+    _focus(const _MvTarget(_MvTargetKind.top, 0, -1));
   }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _gridNode.dispose();
     _backNode.dispose();
     _addNode.dispose();
     for (final node in _paneNodes) {
@@ -253,7 +268,8 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     final target = _targetOf(primary);
     if (target != null &&
         target.kind == _MvTargetKind.button &&
-        target.index < _paneNodes.length) {
+        target.index < _paneNodes.length &&
+        target.index < ref.read(multiviewProvider).panes.length) {
       _paneNodes[target.index].requestFocus();
     }
     setState(() => _uiVisible = false);
@@ -435,9 +451,16 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     final primary = FocusManager.instance.primaryFocus;
     final target = _targetOf(primary);
     if (target == null) {
-      if (ref.read(multiviewProvider).panes.isNotEmpty &&
-          event.logicalKey == LogicalKeyboardKey.arrowDown) {
-        _focus(const _MvTarget(_MvTargetKind.pane, 0, -1));
+      // Focus can land on an unregistered node (e.g. when the picker route
+      // pops or a SnackBar takes focus). Reclaim it immediately instead of
+      // letting Flutter's geometric traversal pick an arbitrary control.
+      final count = ref.read(multiviewProvider).panes.length;
+      if (count > 0) {
+        _focus(
+          event.logicalKey == LogicalKeyboardKey.arrowUp
+              ? const _MvTarget(_MvTargetKind.top, 0, -1)
+              : const _MvTarget(_MvTargetKind.pane, 0, -1),
+        );
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -456,6 +479,7 @@ class _MultiviewGridState extends ConsumerState<_MultiviewGrid> {
     final canAdd = !controller.isFull;
 
     return Focus(
+      focusNode: _gridNode,
       onKeyEvent: _handleKey,
       child: Column(
         children: [
@@ -639,6 +663,16 @@ class _TopButtonState extends State<_TopButton> {
       onFocusChange: (focused) {
         if (_focused != focused) setState(() => _focused = focused);
       },
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.space)) {
+          widget.onPressed();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
       child: Semantics(
         label: widget.tooltip,
         button: true,
@@ -678,10 +712,22 @@ class _AddMatchScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
-          onPressed: () => context.pop(),
+        leading: Focus(
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent &&
+                (event.logicalKey == LogicalKeyboardKey.enter ||
+                    event.logicalKey == LogicalKeyboardKey.select ||
+                    event.logicalKey == LogicalKeyboardKey.space)) {
+              context.pop();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: () => context.pop(),
+          ),
         ),
         title: const Text('Add a match'),
       ),
@@ -882,22 +928,34 @@ class _PaneSourceSheet extends ConsumerWidget {
                         source.id == currentSource.id ||
                         (source.url.isNotEmpty &&
                             source.url == currentSource.url);
-                    return ListTile(
-                      leading: Icon(
-                        source.kind == StreamKind.dash
-                            ? Icons.shield_outlined
-                            : Icons.source_outlined,
+                    return Focus(
+                      onKeyEvent: (node, event) {
+                        if (event is KeyDownEvent &&
+                            (event.logicalKey == LogicalKeyboardKey.enter ||
+                                event.logicalKey == LogicalKeyboardKey.select ||
+                                event.logicalKey == LogicalKeyboardKey.space)) {
+                          onSelect(source);
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: ListTile(
+                        leading: Icon(
+                          source.kind == StreamKind.dash
+                              ? Icons.shield_outlined
+                              : Icons.source_outlined,
+                        ),
+                        title: Text(source.name),
+                        subtitle: Text(
+                          [
+                            source.providerId,
+                            source.kind.label,
+                            source.quality.label,
+                          ].join(' · '),
+                        ),
+                        trailing: isCurrent ? const Icon(Icons.check) : null,
+                        onTap: () => onSelect(source),
                       ),
-                      title: Text(source.name),
-                      subtitle: Text(
-                        [
-                          source.providerId,
-                          source.kind.label,
-                          source.quality.label,
-                        ].join(' · '),
-                      ),
-                      trailing: isCurrent ? const Icon(Icons.check) : null,
-                      onTap: () => onSelect(source),
                     );
                   },
                 );
@@ -949,6 +1007,9 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
   Duration? _lastPosition;
   int _stallChecks = 0;
   int _reopenAttempts = 0;
+  int _sourceIndex = 0;
+  List<StreamSource> _candidates = <StreamSource>[];
+  StreamSource? _activeSource;
   bool _initialising = true;
   bool _failed = false;
   int _openSeq = 0;
@@ -974,6 +1035,7 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
   @override
   void dispose() {
     _openSeq++;
+    _errorReopenTimer?.cancel();
     _watchdog?.cancel();
     _watchdog = null;
     _backendEvents?.cancel();
@@ -987,10 +1049,60 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     super.dispose();
   }
 
+  Timer? _errorReopenTimer;
+
+  /// Ordered fallback sources for this pane: picked source first, then other
+  /// resolved playable sources for the same match. Live HLS feeds frequently
+  /// drift (BehindLiveWindowException) or expire mid-game; a single dead
+  /// server must not leave a pane stuck on an error icon.
+  Future<List<StreamSource>> _loadCandidates() async {
+    const limit = 6;
+    final list = <StreamSource>[widget.pane.source];
+    try {
+      final resolved = await ref
+          .read(resolvedStreamsProvider(widget.pane.event.id).future)
+          .timeout(const Duration(seconds: 15));
+      for (final item in resolved) {
+        if (list.length >= limit) break;
+        if (item.isEmbed || !item.hasUrl || !item.url.startsWith('http')) {
+          continue;
+        }
+        if (list.any((s) => s.id == item.id || s.url == item.url)) continue;
+        list.add(item);
+      }
+    } catch (_) {}
+    return list;
+  }
+
+  /// Live HLS panes can hit BehindLiveWindowException or a transient segment
+  /// error. Reopen briefly, then advance to the next source before giving up.
+  void _handleFailure(int seq) {
+    if (!mounted || seq != _openSeq) return;
+    _errorReopenTimer?.cancel();
+    if (_reopenAttempts < 2) {
+      _reopenAttempts++;
+      setState(() => _initialising = true);
+      _errorReopenTimer = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted && seq == _openSeq) unawaited(_open());
+      });
+    } else if (_sourceIndex + 1 < _candidates.length) {
+      _sourceIndex++;
+      _reopenAttempts = 0;
+      setState(() => _initialising = true);
+      _errorReopenTimer = Timer(const Duration(milliseconds: 400), () {
+        if (mounted && seq == _openSeq) unawaited(_open());
+      });
+    } else {
+      setState(() {
+        _failed = true;
+        _initialising = false;
+      });
+    }
+  }
+
   /// A pane can stall on a frozen frame (buffering event lost, segment
   /// fetch hung) without ever reporting an error. If the playhead has not
-  /// moved for ~30s, reopen the pane with a fresh resolution — capped so a
-  /// permanently dead feed does not reopen-loop forever.
+  /// moved for ~30s, recover the same way as a playback error.
   void _checkStall(int seq) {
     if (!mounted || seq != _openSeq || _failed) return;
     final backend = _backend;
@@ -1006,15 +1118,13 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     _stallChecks++;
     if (_stallChecks >= 6) {
       _stallChecks = 0;
-      if (_reopenAttempts < 3) {
-        _reopenAttempts++;
-        unawaited(_open());
-      }
+      _handleFailure(seq);
     }
   }
 
   Future<void> _open() async {
     final seq = ++_openSeq;
+    _errorReopenTimer?.cancel();
     _watchdog?.cancel();
     _watchdog = null;
     _lastPosition = null;
@@ -1027,10 +1137,16 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     _failed = false;
     if (!mounted) return;
 
+    if (_candidates.isEmpty) {
+      _candidates = await _loadCandidates();
+      if (seq != _openSeq || !mounted) return;
+    }
+    var source = _candidates[_sourceIndex.clamp(0, _candidates.length - 1)];
+    _activeSource = source;
+
     // Panes go through the same pipeline as the fullscreen player: a fresh
     // resolve attempt, then the local relay for token-bound hosts, then the
     // Better Player backend (which also runs ClearKey sessions).
-    var source = widget.pane.source;
     try {
       source = await ref
           .read(streamResolverProvider)
@@ -1041,7 +1157,7 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     }
     if (seq != _openSeq || !mounted) return;
     if (source.isEmbed || !source.hasUrl) {
-      setState(() => _initialising = false);
+      _handleFailure(seq);
       return;
     }
     final needsRelay = source.url.contains('chatgpt.hereisman.net');
@@ -1062,7 +1178,7 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     _backend = backend;
     _backendEvents = backend.events.listen((event) {
       if (event.kind == PlaybackEventKind.error && mounted && seq == _openSeq) {
-        setState(() => _failed = true);
+        _handleFailure(seq);
       }
     });
     try {
@@ -1085,7 +1201,7 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
       if (seq != _openSeq || !mounted) return;
       WakelockPlus.enable().ignore();
     } catch (_) {
-      if (seq == _openSeq && mounted) _failed = true;
+      if (seq == _openSeq && mounted) _handleFailure(seq);
     }
     if (seq == _openSeq && mounted && !_failed) {
       _watchdog = Timer.periodic(
@@ -1096,13 +1212,25 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
     if (mounted) setState(() => _initialising = false);
   }
 
+  void _retryFromFirstSource() {
+    if (!_failed) return;
+    _sourceIndex = 0;
+    _reopenAttempts = 0;
+    _candidates = <StreamSource>[];
+    setState(() {
+      _failed = false;
+      _initialising = true;
+    });
+    unawaited(_open());
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final backend = _backend;
     final ready = backend != null && backend.isInitialized && !_failed;
     final title = widget.pane.event.title;
-    final streamName = widget.pane.source.name;
+    final streamName = _activeSource?.name ?? widget.pane.source.name;
     final buttons = widget.buttonNodes;
 
     return Focus(
@@ -1114,13 +1242,18 @@ class _PaneTileState extends ConsumerState<_PaneTile> {
             event.logicalKey == LogicalKeyboardKey.select ||
             event.logicalKey == LogicalKeyboardKey.space) {
           // CENTER on a pane reveals its buttons; it never opens the player.
+          // If every source failed, restart from the primary source.
+          _retryFromFirstSource();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onKeyActivity,
+        onTap: () {
+          widget.onKeyActivity();
+          _retryFromFirstSource();
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(

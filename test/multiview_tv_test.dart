@@ -345,4 +345,80 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
     await tester.pump(const Duration(seconds: 20));
   });
+
+  testWidgets('unregistered focus reclaims deterministic D-pad routing', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final controller = MultiviewController();
+    controller.add(_event('e0', 'Match 0'), _source);
+    controller.add(_event('e1', 'Match 1'), _source);
+    await pumpGrid(tester, controller);
+    final nodes = focusNodes(tester);
+
+    // Simulate the focus restoration that happens when the picker route pops:
+    // primaryFocus sits on a plain Focus node with no registered target.
+    final unregistered = nodes['mv-grid']!;
+    unregistered.requestFocus();
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, unregistered);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, nodes['mv-top-back']);
+
+    unregistered.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, nodes['mv-pane-0']);
+
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('TV select activates Multiview top bar back and add buttons', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final controller = MultiviewController();
+    controller.add(_event('e0', 'Match 0'), _source);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final api = ApiClient(dio: Dio());
+    final observer = _RouteObserver();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          clockProvider.overrideWith((ref) async* {
+            yield DateTime.utc(2026, 12, 26, 20);
+          }),
+          eventsProvider.overrideWith((ref) async => <SportEvent>[]),
+          streamResolverProvider.overrideWithValue(_FakeStreamResolver(api)),
+          multiviewProvider.overrideWith((ref) => controller),
+        ],
+        child: MaterialApp(
+          navigatorObservers: [observer],
+          home: const MultiviewScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final nodes = focusNodes(tester);
+
+    nodes['mv-top-add']!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(
+      observer.pushed.length,
+      2,
+      reason: 'initial route plus the match picker',
+    );
+
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+  });
 }
