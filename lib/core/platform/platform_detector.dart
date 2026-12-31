@@ -21,9 +21,13 @@ abstract final class PlatformDetector {
   // tvOS reports Platform.isIOS == true too — exclude it here.
   static bool get isIos => !kIsWeb && Platform.isIOS && !isTvOs;
   static bool get isWeb => kIsWeb;
+  static bool get isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-  /// WebKit is unavailable on tvOS; WebView-based embed sources cannot play.
-  static bool get supportsWebView => !isTvOs && !isTizen;
+  /// WebKit is unavailable on tvOS, Tizen and Windows (no plugin); WebView-
+  /// based embed sources cannot play on those targets.
+  static bool get supportsWebView =>
+      !isTvOs && !isTizen && !isWindows;
 
   /// ClearKey DASH via better_player_enhanced is Android-only (Media3).
   static bool get supportsClearKeyDash => isAndroid;

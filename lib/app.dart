@@ -32,7 +32,7 @@ class LutayStreamsApp extends ConsumerWidget {
           return Stack(
             children: [
               child ?? const SizedBox.shrink(),
-              // tvOS has no WebKit and Tizen has no default WebView plugin.
+              // tvOS has no WebKit; Tizen and Windows have no WebView plugin.
               if (PlatformDetector.supportsWebView)
                 const Positioned(
                   left: -10000,
