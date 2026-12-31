@@ -78,7 +78,6 @@ class SettingsRepository {
       autoPlayBest: version >= 8
           ? (_prefs.getBool('${_prefix}autoPlayBest') ?? false)
           : false,
-      forceTvLayout: _prefs.getBool('${_prefix}forceTvLayout') ?? false,
       fplEnabled: _prefs.getBool('${_prefix}fplEnabled') ?? false,
       fplLeagueCode: _prefs.getString('${_prefix}fplLeagueCode') ?? '',
       // Highlights and the Multiview navigation button start enabled; installs
@@ -99,8 +98,8 @@ class SettingsRepository {
     );
     await _prefs.setBool('${_prefix}hideScores', settings.hideScores);
     await _prefs.setBool('${_prefix}autoPlayBest', settings.autoPlayBest);
-    await _prefs.setBool('${_prefix}forceTvLayout', settings.forceTvLayout);
-    // Purge the removed max-panes setting (Multiview is fixed at four).
+    // Purge removed settings from older installs.
+    await _prefs.remove('${_prefix}forceTvLayout');
     await _prefs.remove('${_prefix}maxPanes');
     await _prefs.setBool('${_prefix}fplEnabled', settings.fplEnabled);
     await _prefs.setString('${_prefix}fplLeagueCode', settings.fplLeagueCode);

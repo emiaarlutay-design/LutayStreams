@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lutaystreams/core/constants/app_constants.dart';
@@ -29,15 +30,14 @@ void main() {
   testWidgets('shell shows loading screen until first events land', (
     tester,
   ) async {
-    // Realistic TV size + forced TV layout: the test host is not Android,
-    // so form-factor detection alone would pick the mobile shell (whose
-    // bottom bar overflows under the fake test font metrics).
+    // Realistic Android TV size: the test host is not Android, so emulate an
+    // Android target platform to exercise TV form-factor detection.
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'settings.forceTvLayout': true,
-    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
     final completer = Completer<List<SportEvent>>();
 

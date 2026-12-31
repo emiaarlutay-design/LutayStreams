@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +15,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  void useTvPlatform() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  }
+
   Future<ProviderContainer> makeContainer() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'settings.forceTvLayout': true,
-    });
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
     final event = SportEvent(
       id: 'e1',
@@ -45,6 +49,7 @@ void main() {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    useTvPlatform();
     final container = await makeContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -77,6 +82,7 @@ void main() {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    useTvPlatform();
     final container = await makeContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -109,6 +115,7 @@ void main() {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    useTvPlatform();
     final container = await makeContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -153,6 +160,7 @@ void main() {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    useTvPlatform();
     final container = await makeContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(

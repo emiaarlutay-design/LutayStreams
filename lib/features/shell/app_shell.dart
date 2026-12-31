@@ -111,25 +111,16 @@ class _AppShellState extends ConsumerState<AppShell>
     if (eventsLoading && !hasCachedEvents) {
       return const AppLoadingScreen();
     }
-    final (
-      forceTvLayout,
-      hasFplLeague,
-      highlightsEnabled,
-      multiviewEnabled,
-    ) = ref.watch(
+    final (hasFplLeague, highlightsEnabled, multiviewEnabled) = ref.watch(
       settingsProvider.select(
         (settings) => (
-          settings.forceTvLayout,
           settings.hasFplLeague,
           settings.highlightsEnabled,
           settings.multiviewEnabled,
         ),
       ),
     );
-    final formFactor = PlatformDetector.formFactor(
-      context,
-      forceTvLayout: forceTvLayout,
-    );
+    final formFactor = PlatformDetector.formFactor(context);
     final liveCount = ref.watch(
       liveEventsProvider.select((live) => live.length),
     );

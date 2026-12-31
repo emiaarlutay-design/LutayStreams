@@ -45,19 +45,6 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           _Section(
-            title: 'Appearance',
-            icon: Icons.palette_outlined,
-            children: [
-              SwitchListTile(
-                title: const Text('Force TV layout'),
-                subtitle: const Text('Use D-pad friendly navigation on phones'),
-                value: settings.forceTvLayout,
-                onChanged: (value) =>
-                    controller.patch((s) => s.copyWith(forceTvLayout: value)),
-              ),
-            ],
-          ),
-          _Section(
             title: 'Navigation Bar Manager',
             icon: Icons.navigation_outlined,
             children: [

@@ -18,7 +18,6 @@ class AppSettings extends Equatable {
     },
     this.hideScores = false,
     this.autoPlayBest = false,
-    this.forceTvLayout = false,
     this.fplEnabled = false,
     this.fplLeagueCode = '',
     this.highlightsEnabled = true,
@@ -28,7 +27,6 @@ class AppSettings extends Equatable {
   final Set<String> enabledSourceIds;
   final bool hideScores;
   final bool autoPlayBest;
-  final bool forceTvLayout;
 
   /// Fantasy Premier League mini-league, enabled by the user in Settings.
   final bool fplEnabled;
@@ -48,7 +46,6 @@ class AppSettings extends Equatable {
     Set<String>? enabledSourceIds,
     bool? hideScores,
     bool? autoPlayBest,
-    bool? forceTvLayout,
     bool? fplEnabled,
     String? fplLeagueCode,
     bool? highlightsEnabled,
@@ -58,7 +55,6 @@ class AppSettings extends Equatable {
       enabledSourceIds: enabledSourceIds ?? this.enabledSourceIds,
       hideScores: hideScores ?? this.hideScores,
       autoPlayBest: autoPlayBest ?? this.autoPlayBest,
-      forceTvLayout: forceTvLayout ?? this.forceTvLayout,
       fplEnabled: fplEnabled ?? this.fplEnabled,
       fplLeagueCode: fplLeagueCode ?? this.fplLeagueCode,
       highlightsEnabled: highlightsEnabled ?? this.highlightsEnabled,
@@ -71,7 +67,6 @@ class AppSettings extends Equatable {
     enabledSourceIds,
     hideScores,
     autoPlayBest,
-    forceTvLayout,
     fplEnabled,
     fplLeagueCode,
     highlightsEnabled,

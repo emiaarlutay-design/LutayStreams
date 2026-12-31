@@ -7,7 +7,6 @@ import '../shell/tv_nav_focus.dart';
 import '../../core/constants/league_badges.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/sport_event.dart';
-import '../../data/repositories/settings_repository.dart';
 import '../../data/utils/league_filter.dart';
 import '../../domain/providers.dart';
 import '../../domain/services/event_popularity.dart';
@@ -48,10 +47,7 @@ class HomeScreen extends ConsumerWidget {
     final events = asyncEvents.value ?? cachedEvents;
     final leagueFilter = ref.watch(homeLeagueFilterProvider);
     final statusFilter = ref.watch(homeStatusFilterProvider);
-    final forceTv = ref.watch(
-      settingsProvider.select((settings) => settings.forceTvLayout),
-    );
-    final isWide = MediaQuery.sizeOf(context).shortestSide >= 480 || forceTv;
+    final isWide = MediaQuery.sizeOf(context).shortestSide >= 480;
     final padding = isWide ? AppTheme.tvPagePadding : AppTheme.pagePadding;
 
     return Scaffold(
