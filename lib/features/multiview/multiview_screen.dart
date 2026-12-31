@@ -790,7 +790,7 @@ class _LiveMatchPicker extends ConsumerWidget {
                     padding: const EdgeInsets.all(16),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
-                      childAspectRatio: 1.5,
+                      mainAxisExtent: EventCard.gridExtent,
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
                     ),

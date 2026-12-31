@@ -328,7 +328,7 @@ class HomeScreen extends ConsumerWidget {
             return SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
-                childAspectRatio: isWide ? 1.45 : 1.5,
+                mainAxisExtent: EventCard.gridExtent,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
               ),

@@ -19,6 +19,11 @@ import 'network_avatar.dart';
 import 'team_crest.dart';
 
 class EventCard extends ConsumerStatefulWidget {
+  /// Content-driven row height for Home and the Multiview picker grids: the
+  /// card's intrinsic content is ~166px, so a fixed aspect ratio left ~80px
+  /// of dead space under every card on wide screens.
+  static const double gridExtent = 172;
+
   const EventCard({
     required this.event,
     this.width = 280,
