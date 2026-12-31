@@ -1,0 +1,52 @@
+# Builds the portable Windows x64 release of LutayStreams.
+# Output: download "LutayStreams-Windows" from the workflow run's Artifacts.
+# Extract the zip and run LutayStreams.exe — no installer required.
+
+name: Build Windows x64 release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: Build Windows release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: "stable"
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      - name: Install Dart dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $src = "build/windows/x64/runner/Release"
+          if (-not (Test-Path "$src/LutayStreams.exe")) {
+            throw "LutayStreams.exe missing from $src"
+          }
+          Compress-Archive -Path "$src/*" -DestinationPath "LutayStreams-Windows.zip" -Force
+          Get-Item "LutayStreams-Windows.zip" | Select-Object Name, Length
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LutayStreams-Windows
+          path: LutayStreams-Windows.zip
+          if-no-files-found: error
