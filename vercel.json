@@ -1,0 +1,25 @@
+{
+  "installCommand": "cd website && npm install",
+  "buildCommand": "echo 'LutayStreams static site'",
+  "outputDirectory": "website",
+  "cleanUrls": true,
+  "functions": {
+    "website/api/*.js": {
+      "runtime": "nodejs22.x"
+    }
+  },
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/images/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}
