@@ -1,0 +1,29 @@
+name: Build Tizen TPK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl file git make unzip xz-utils zip openjdk-17-jre-headless
+
+      - name: Download Tizen SDK CLI installer
+        run: |
+          curl -fL --retry 3 -o /tmp/tizen-sdk.bin \
+            https://download.tizen.org/sdk/Installer/tizen-sdk_10.0/web-cli_Tizen_SDK_10.0_ubuntu-64.bin
+          chmod +x /tmp/tizen-sdk.bin
+          ls -lh /tmp/tizen-sdk.bin
+          /tmp/tizen-sdk.bin -h 2>&1 | head -n 60 || true
+
+      - name: Install Tizen SDK silently
+        run: |
+          /tmp/tizen-sdk.bin -b -p /home/runner/tizen-studio 2>&1 | tail -n 30 || true
+          ls -la /home/runner/tizen-studio 2>/dev/null || true
