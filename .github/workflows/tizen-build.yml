@@ -13,17 +13,29 @@ jobs:
       - name: Install system deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq curl file git make unzip xz-utils zip openjdk-17-jre-headless
+          sudo apt-get install -y -qq curl file git make unzip xz-utils zip openjdk-17-jre-headless libncurses5 libssl1.1 || true
 
-      - name: Download Tizen SDK CLI installer
+      - name: Install Tizen SDK 10 CLI
         run: |
           curl -fL --retry 3 -o /tmp/tizen-sdk.bin \
             https://download.tizen.org/sdk/Installer/tizen-sdk_10.0/web-cli_Tizen_SDK_10.0_ubuntu-64.bin
           chmod +x /tmp/tizen-sdk.bin
-          ls -lh /tmp/tizen-sdk.bin
-          /tmp/tizen-sdk.bin -h 2>&1 | head -n 60 || true
+          /tmp/tizen-sdk.bin --accept-license --no-java-check /home/runner/tizen-studio 2>&1 | tail -n 40
+          echo "TIZEN_SDK=/home/runner/tizen-studio" >> "$GITHUB_ENV"
+          echo "/home/runner/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
+          ls /home/runner/tizen-studio/tools/ide/bin | head -n 40
 
-      - name: Install Tizen SDK silently
+      - name: Install flutter-tizen 3.50.1
         run: |
-          /tmp/tizen-sdk.bin -b -p /home/runner/tizen-studio 2>&1 | tail -n 30 || true
-          ls -la /home/runner/tizen-studio 2>/dev/null || true
+          git clone -b 3.50.1-tizen.1.0.2 --depth 1 https://github.com/flutter-tizen/flutter-tizen.git /tmp/flutter-tizen
+          echo "/tmp/flutter-tizen/bin" >> "$GITHUB_PATH"
+          export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
+          flutter-tizen --version || true
+          flutter-tizen doctor -v 2>&1 | tail -n 60 || true
+
+      - name: Generate Tizen runner and certificates
+        run: |
+          export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
+          flutter-tizen create --platforms=tizen . 2>&1 | tail -n 30 || true
+          tizen certificate -h 2>&1 | head -n 60 || true
+          tizen security-profiles -h 2>&1 | head -n 60 || true
