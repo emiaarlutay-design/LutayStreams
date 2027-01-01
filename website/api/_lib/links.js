@@ -52,7 +52,7 @@ export async function loadLinks() {
 export async function saveLinks(input) {
   if (!hasBlobStorage()) {
     const error = new Error(
-      'Vercel Blob is not connected. Create a Blob store, connect it to this project, and redeploy.',
+      'BLOB_READ_WRITE_TOKEN is missing on this deployment. In Vercel: Storage → your Blob store → Projects → connect this project with a read-write token, then Redeploy.',
     );
     error.status = 503;
     throw error;
