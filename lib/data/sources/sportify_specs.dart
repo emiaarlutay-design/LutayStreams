@@ -18,9 +18,10 @@ final class SportifySpecs {
       id: 'cricify',
       displayName: 'Cricify (Sportify)',
       description:
-          'Firebase-configured Cricify catalogue with AES decrypted feeds.',
+          'Firebase-configured Cricfy catalogue with Baker.merge AES cascade.',
       docsUrl: 'https://github.com/harsh-found/sportify-api',
-      defaultBase: 'https://cftkhffmgf147.top',
+      defaultBase: 'https://cfyksbdkh144.top',
+      fallbackBases: const <String>['https://cftkhffmgf147.top'],
       userAgent: _okHttp,
       eventPath: 'categories/live-events.txt',
       scheme: 'cricify://',
@@ -41,7 +42,8 @@ final class SportifySpecs {
           'AIzaSyAh9jkEU0E_UYxH0m_BKAt-uUSTiTPqhb8',
       appId: '1:963020218535:android:47ec53252c64fb3c9c7b82',
       instanceId: 'app_node',
-      configKeys: const <String>['cric_api1'],
+      configKeys: const <String>['cric_api2'],
+      mirrorConfigKeys: const <String>['cric_api1'],
       fallbackPlaylists: const <String>[
         'https://raw.githubusercontent.com/srhady/willow-event/refs/heads/main/primevideo_sports.m3u',
         'https://raw.githubusercontent.com/doctor-8trange/zyphx8/refs/heads/main/data/fancode.m3u',

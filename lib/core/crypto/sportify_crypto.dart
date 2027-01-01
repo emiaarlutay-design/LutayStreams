@@ -56,9 +56,78 @@ abstract final class SportifyCrypto {
     }
   }
 
-  /// Cricify: plain AES-128-CBC over the response's base64 text.
-  static String cricifyDecrypt(String raw) =>
-      aesCbcDecrypt(raw, key: '3hHzxYAgSGI8/ham', iv: 'UqCvkvjecEIz842V');
+  static const _cricfyPair1Key = '3hHzxYAgSGI8/ham';
+  static const _cricfyPair1Iv = 'UqCvkvjecEIz842V';
+  static const _cricfyPair2Key = 'MqeYGCT4AYKoHKrT';
+  static const _cricfyPair2Iv = 'oHKrTQuPx8zl8oJ+';
+
+  static bool _cricfyIsJsonStart(String text) {
+    final trimmed = text.trimLeft();
+    return trimmed.startsWith('[') || trimmed.startsWith('{');
+  }
+
+  static String? _cricfyAesBytes(Uint8List bytes, Uint8List key, Uint8List iv) {
+    if (bytes.isEmpty || bytes.length % 16 != 0) return null;
+    try {
+      final plain = enc.Encrypter(enc.AES(enc.Key(key), mode: enc.AESMode.cbc))
+          .decryptBytes(enc.Encrypted(bytes), iv: enc.IV(iv));
+      return utf8.decode(plain, allowMalformed: true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Cricfy v7.5 native `Baker.merge` cascade.
+  ///
+  /// Main branch derives a SHA-256 stream from `salt = raw[:16]` to unmask
+  /// `raw[16:]`, then AES-CBC decrypts with `SHA256(salt)` split into key/IV.
+  /// Live tokens also use two static AES-CBC pairs: pair1 for catalogue/
+  /// channel endpoints, pair2 for app/app_new. A branch is accepted only when
+  /// its plaintext starts with `[` or `{`.
+  static String cricifyDecrypt(String raw) {
+    final trimmed = raw.trim();
+    if (_cricfyIsJsonStart(trimmed)) return trimmed;
+    final bytes = decodeBase64(trimmed);
+    if (bytes.length > 16) {
+      final salt = Uint8List.sublistView(bytes, 0, 16);
+      final rest = Uint8List.sublistView(bytes, 16);
+      final mask = <int>[];
+      var counter = 0;
+      while (mask.length < rest.length) {
+        final block = Uint8List(20);
+        block.setRange(0, 16, salt);
+        block[16] = (counter >> 24) & 0xff;
+        block[17] = (counter >> 16) & 0xff;
+        block[18] = (counter >> 8) & 0xff;
+        block[19] = counter & 0xff;
+        mask.addAll(crypto.sha256.convert(block).bytes);
+        counter++;
+      }
+      final unmasked = Uint8List(rest.length);
+      for (var i = 0; i < rest.length; i++) {
+        unmasked[i] = rest[i] ^ mask[i];
+      }
+      final digest = crypto.sha256.convert(salt).bytes;
+      final main = _cricfyAesBytes(
+        unmasked,
+        Uint8List.fromList(digest.sublist(0, 16)),
+        Uint8List.fromList(digest.sublist(16, 32)),
+      );
+      if (main != null && _cricfyIsJsonStart(main)) return main;
+    }
+    for (final pair in const <List<String>>[
+      [_cricfyPair1Key, _cricfyPair1Iv],
+      [_cricfyPair2Key, _cricfyPair2Iv],
+    ]) {
+      final plain = _cricfyAesBytes(
+        bytes,
+        Uint8List.fromList(utf8.encode(pair[0])),
+        Uint8List.fromList(utf8.encode(pair[1])),
+      );
+      if (plain != null && _cricfyIsJsonStart(plain)) return plain;
+    }
+    return trimmed;
+  }
 
   static const String _livXowFrom =
       'fFgGjJkKaApPbBmMoOzZeEnNcCdDrRqQtTvVuUxXhHiIwWyYlLsS';
