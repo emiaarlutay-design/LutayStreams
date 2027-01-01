@@ -29,6 +29,7 @@ class SportifySpec {
     this.instanceId,
     this.configKeys = const <String>[],
     this.mirrorConfigKeys = const <String>[],
+    this.baseResolverUrl,
     this.envelopeKey,
     this.wrapperKey,
     this.fallbackPlaylists = const <String>[],
@@ -48,6 +49,7 @@ class SportifySpec {
   final String? instanceId;
   final List<String> configKeys;
   final List<String> mirrorConfigKeys;
+  final String? baseResolverUrl;
   final String? envelopeKey;
   final String? wrapperKey;
   final List<String> fallbackPlaylists;
@@ -119,6 +121,15 @@ final class SportifyEndpoints {
         }
       } catch (_) {}
     }
+    if (spec.baseResolverUrl != null) {
+      try {
+        final text = (await _api.getText(spec.baseResolverUrl!)).trim();
+        if (text.startsWith('http')) {
+          final cleaned = text.replaceFirst(RegExp(r'/+$'), '');
+          bases.insert(0, cleaned);
+        }
+      } catch (_) {}
+    }
     return bases.toSet().toList();
   }
 }
@@ -143,60 +154,79 @@ class SportifySource extends EventSource {
   @override
   SourceRole get role => SourceRole.streams;
 
+  /// Reason the last attempt failed, surfaced in Settings → Sources instead
+  /// of silently reporting "upstream has no live events".
+  String? lastError;
+
   @override
   Future<List<SportEvent>> fetchEvents() async {
     final bases = await _endpoints.bases(spec);
-    String? payload;
+    lastError = null;
+    final errors = <String>[];
     for (final base in bases) {
+      List<SportEvent>? events;
       try {
         final text = await _api.getText(
           '$base/${spec.eventPath}',
           headers: <String, String>{'User-Agent': spec.userAgent},
         );
-        if (text.trim().isNotEmpty) {
-          payload = text;
-          break;
+        if (text.trim().isEmpty) {
+          errors.add('$base: empty response');
+          continue;
         }
-      } catch (_) {}
-    }
-    if (payload == null) return const <SportEvent>[];
-
-    Object decoded;
-    try {
-      if (spec.envelopeKey != null) {
-        final envelope = jsonDecode(payload);
-        final encrypted = envelope is Map
-            ? envelope[spec.envelopeKey]?.toString()
-            : null;
-        if (encrypted == null || encrypted.isEmpty) return const <SportEvent>[];
-        decoded = jsonDecode(spec.decrypt(encrypted));
-      } else {
-        decoded = jsonDecode(spec.decrypt(payload));
+        Object decoded;
+        if (spec.envelopeKey != null) {
+          final envelope = jsonDecode(text);
+          final encrypted = envelope is Map
+              ? envelope[spec.envelopeKey]?.toString()
+              : null;
+          if (encrypted == null || encrypted.isEmpty) {
+            errors.add('$base: missing envelope');
+            continue;
+          }
+          decoded = jsonDecode(spec.decrypt(encrypted));
+        } else {
+          decoded = jsonDecode(spec.decrypt(text));
+        }
+        final raw = decoded is List
+            ? decoded
+            : decoded is Map
+            ? (decoded['events'] ?? decoded['channels'] ?? const <dynamic>[])
+            : const <dynamic>[];
+        if (raw is! List) {
+          errors.add('$base: unexpected payload');
+          continue;
+        }
+        events = <SportEvent>[];
+        for (final item in raw) {
+          final event = _event(item);
+          if (event != null) events.add(event);
+        }
+      } catch (error) {
+        errors.add('$base: ${error.toString().split('\n').first}');
+        continue;
       }
-    } catch (_) {
-      // A cipher rotation must not fail the whole catalog — show no fixtures
-      // for this provider rather than red-flagging it in Settings.
-      return const <SportEvent>[];
+      // Only accept a base whose payload actually decoded. A 200 HTML warning
+      // page or stale mirror must not stop us from trying the remaining hosts.
+      if (events.isNotEmpty) {
+        lastError = null;
+        if (spec.id == 'playfy') events.addAll(await _fetchHighlights());
+        return events;
+      }
+      errors.add('$base: no usable fixtures');
     }
-    final raw = decoded is List
-        ? decoded
-        : decoded is Map
-        ? (decoded['events'] ?? decoded['channels'] ?? const <dynamic>[])
-        : const <dynamic>[];
-    if (raw is! List) return const <SportEvent>[];
-
-    final events = <SportEvent>[];
-    for (final item in raw) {
-      final event = _event(item);
-      if (event != null) events.add(event);
-    }
-    if (spec.id == 'playfy') events.addAll(await _fetchHighlights());
-    if (events.isEmpty && spec.fallbackPlaylists.isNotEmpty) {
+    if (spec.fallbackPlaylists.isNotEmpty) {
+      final fallback = <SportEvent>[];
       for (final url in spec.fallbackPlaylists) {
-        events.addAll(await _fetchFallbackPlaylist(url));
+        fallback.addAll(await _fetchFallbackPlaylist(url));
+      }
+      if (fallback.isNotEmpty) {
+        lastError = null;
+        return fallback;
       }
     }
-    return events;
+    lastError = errors.isEmpty ? 'no endpoints' : errors.join(' | ');
+    return const <SportEvent>[];
   }
 
   Future<List<SportEvent>> _fetchHighlights() async {

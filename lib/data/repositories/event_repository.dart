@@ -121,11 +121,12 @@ class EventRepository {
   Future<List<SportEvent>> _safeFetch(EventSource source) async {
     try {
       final events = await source.fetchEvents();
+      final detail = source is SportifySource ? source.lastError : null;
       _status[source.id] = SourceStatus(
         source.id,
         source.displayName,
         events.length,
-        null,
+        events.isEmpty ? detail : null,
       );
       return events;
     } catch (error) {

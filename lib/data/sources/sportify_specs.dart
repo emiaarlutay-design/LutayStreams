@@ -43,7 +43,7 @@ final class SportifySpecs {
       appId: '1:963020218535:android:47ec53252c64fb3c9c7b82',
       instanceId: 'app_node',
       configKeys: const <String>['cric_api2'],
-      mirrorConfigKeys: const <String>['cric_api1'],
+      mirrorConfigKeys: const <String>['cric_api1', 'r2_config_urls'],
       fallbackPlaylists: const <String>[
         'https://raw.githubusercontent.com/srhady/willow-event/refs/heads/main/primevideo_sports.m3u',
         'https://raw.githubusercontent.com/doctor-8trange/zyphx8/refs/heads/main/data/fancode.m3u',
@@ -237,6 +237,7 @@ final class SportifySpecs {
       appId: '1:987682933046:android:b0d2f52255416b34cb0b97',
       instanceId: 'aksports_node',
       configKeys: const <String>['api_url'],
+      baseResolverUrl: 'https://rc.sxcce.dpdns.org/url/ak47sports',
     ),
   ];
 
