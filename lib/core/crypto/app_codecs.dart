@@ -324,8 +324,8 @@ abstract final class AppCodecs {
     ]);
   }
 
-  /// AK47Sports cascade (w7.d): native decode2 with cert-derived key
-  /// (az1sUE8zNnNUVXpN, IV dz00QVhsNmZZU0Fw) first, Java AES fallback.
+  /// AK47Sports cascade (w7.d + playback): native decode2 with cert-derived
+  /// key (az1sUE8zNnNUVXpN, IV dz00QVhsNmZZU0Fw), Java AES, then playback AES.
   /// JSON-gated like the app: first decoder producing JSON wins.
   static String aksportsDecrypt(String token) => _cascade(<String Function()>[
     () => _nativeDecode2(
@@ -338,6 +338,13 @@ abstract final class AppCodecs {
         _b64d(token.trim()),
         utf8.encode('l9K5bT5xC1wP7pK1'),
         utf8.encode('k5K4nN7oU8hL6l19'),
+      ),
+    ),
+    () => _strictUtf8(
+      _aesCbc(
+        _b64d(token.trim()),
+        utf8.encode('l2K5wB8xC1wP7rK1'),
+        utf8.encode('n0K4nP8uB8hH1l18'),
       ),
     ),
   ]);

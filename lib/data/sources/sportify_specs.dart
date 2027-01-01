@@ -117,8 +117,9 @@ final class SportifySpecs {
       displayName: 'SKTech TV',
       description: 'Four-pass AES decryption with Firebase endpoint discovery.',
       docsUrl: 'https://github.com/harsh-found/sportify-api',
-      defaultBase: 'https://kk001-a17.pages.dev',
+      defaultBase: 'https://dk5558.pages.dev',
       fallbackBases: const <String>[
+        'https://kk001-a17.pages.dev',
         'https://welalagaa.site',
         'https://matkeritnagurorxbxb.store',
         'https://us.bandspx.com',
@@ -218,8 +219,11 @@ final class SportifySpecs {
       description:
           'AK47Sports v1.6 native/Java cascade catalogue (Firebase RC host).',
       docsUrl: 'https://www.ak47sports.pro/',
-      defaultBase: 'https://hellobansnsnbu1.xyz',
-      fallbackBases: const <String>['https://zerohazaarop.store'],
+      defaultBase: 'https://hellobabu666.shop',
+      fallbackBases: const <String>[
+        'https://hellobansnsnbu1.xyz',
+        'https://zerohazaarop.store',
+      ],
       userAgent: _okHttp,
       eventPath: 'events.txt',
       scheme: 'aksports://',

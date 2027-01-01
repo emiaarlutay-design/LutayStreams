@@ -61,16 +61,28 @@ final class SportifyEndpoints {
 
   final ApiClient _api;
   final Map<String, Future<List<String>>> _cache = {};
+  final Map<String, DateTime> _cachedAt = {};
+
+  static const Duration _ttl = Duration(minutes: 15);
 
   Future<List<String>> bases(SportifySpec spec) {
     final cached = _cache[spec.id];
-    if (cached != null) return cached;
+    final cachedAt = _cachedAt[spec.id];
+    if (cached != null &&
+        cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _ttl) {
+      return cached;
+    }
     final future = _resolve(spec);
     _cache[spec.id] = future;
+    _cachedAt[spec.id] = DateTime.now();
     return future;
   }
 
-  void invalidate() => _cache.clear();
+  void invalidate() {
+    _cache.clear();
+    _cachedAt.clear();
+  }
 
   Future<List<String>> _resolve(SportifySpec spec) async {
     final bases = <String>[spec.defaultBase, ...spec.fallbackBases];

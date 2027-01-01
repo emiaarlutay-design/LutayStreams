@@ -102,6 +102,9 @@ class EventRepository {
       return _memory!;
     }
 
+    // A manual refresh must re-read Firebase RC endpoints too: providers
+    // rotate hosts mid-day, and cached bases survive for the process lifetime.
+    if (force) _sportify.invalidate();
     final futures = buildSources().map(_safeFetch).toList();
     final results = await Future.wait(futures, eagerError: false);
     final events = results.expand((events) => events).toList(growable: false);
