@@ -9,22 +9,40 @@ function defaults() {
 }
 
 export function hasBlobStorage() {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN ||
+      (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN),
+  );
+}
+
+async function blobAccess(method, pathname, body, options = {}) {
+  const blob = await import('@vercel/blob');
+  const errors = [];
+  // The store's access mode is fixed at creation. Private is tried first and
+  // public is used automatically if the store reports a visibility mismatch.
+  for (const access of ['private', 'public']) {
+    try {
+      return body === undefined
+        ? await blob[method](pathname, { ...options, access })
+        : await blob[method](pathname, body, { ...options, access });
+    } catch (error) {
+      errors.push(error);
+      if (!/access/i.test(String(error.message || ''))) throw error;
+    }
+  }
+  throw errors[0];
 }
 
 export async function loadLinks() {
   if (hasBlobStorage()) {
-    const { get } = await import('@vercel/blob');
     try {
-      const blob = await get(BLOB_KEY);
-      if (blob) {
-        const response = await fetch(blob.url);
-        if (response.ok) {
-          return { ...defaults(), ...(await response.json()) };
-        }
+      const result = await blobAccess('get', BLOB_KEY);
+      if (result && result.stream) {
+        const text = await new Response(result.stream).text();
+        return { ...defaults(), ...JSON.parse(text) };
       }
     } catch (_) {
-      // Fall through to committed defaults when the blob is not provisioned.
+      // Fall through to committed defaults when no blob exists yet.
     }
   }
   const raw = await readFile(new URL('../../links.json', import.meta.url), 'utf8');
@@ -34,7 +52,7 @@ export async function loadLinks() {
 export async function saveLinks(input) {
   if (!hasBlobStorage()) {
     const error = new Error(
-      'BLOB_READ_WRITE_TOKEN is not configured. Create a Vercel Blob store and add the token to this project, then redeploy.',
+      'Vercel Blob is not connected. Create a Blob store, connect it to this project, and redeploy.',
     );
     error.status = 503;
     throw error;
@@ -66,11 +84,10 @@ export async function saveLinks(input) {
     }
     cleaned[key] = parsed.toString();
   }
-  const { put } = await import('@vercel/blob');
-  await put(BLOB_KEY, JSON.stringify(cleaned, null, 2), {
-    access: 'public',
+  await blobAccess('put', BLOB_KEY, JSON.stringify(cleaned, null, 2), {
     addRandomSuffix: false,
     allowOverwrite: true,
+    cacheControlMaxAge: 60,
     contentType: 'application/json; charset=utf-8',
   });
   return cleaned;
