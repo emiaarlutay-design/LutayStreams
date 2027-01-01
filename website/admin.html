@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin · LutayStreams</title>
+  <link rel="icon" href="/images/logo.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <img src="/images/logo.png" alt="LutayStreams logo" />
+        <span>LutayStreams</span>
+      </a>
+      <nav class="nav">
+        <a href="/">← Site</a>
+        <a href="/admin" class="active">Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="signin" class="auth-card" hidden>
+      <div class="section-label">Restricted</div>
+      <h1 style="margin: 10px 0 22px; font-size: 26px;">Admin sign in</h1>
+      <form id="signin-form">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <p class="status" id="signin-status" role="status"></p>
+        <button class="pill-button primary" type="submit">Sign in</button>
+      </form>
+    </div>
+
+    <div id="panel" class="admin-card" hidden>
+      <div class="admin-bar">
+        <div>
+          <div class="section-label">Admin</div>
+          <h1>Download links</h1>
+        </div>
+        <button class="pill-button" id="signout" type="button">Sign out</button>
+      </div>
+      <p class="status" id="panel-status" role="status"></p>
+      <form id="links-form">
+        <div class="field">
+          <label for="android">Android APK URL</label>
+          <input id="android" name="android" type="url" placeholder="https://…/LutayStreams.apk" />
+        </div>
+        <div class="field">
+          <label for="ios">iOS IPA URL</label>
+          <input id="ios" name="ios" type="url" placeholder="https://…/LutayStreams.ipa" />
+        </div>
+        <div class="field">
+          <label for="windows">Windows ZIP URL</label>
+          <input id="windows" name="windows" type="url" placeholder="https://…/LutayStreams-Windows.zip" />
+        </div>
+        <button class="pill-button primary" type="submit">Save links</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
