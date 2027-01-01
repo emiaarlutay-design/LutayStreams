@@ -23,7 +23,8 @@ jobs:
           /tmp/tizen-sdk.bin --accept-license --no-java-check /home/runner/tizen-studio 2>&1 | tail -n 20
           echo "/home/runner/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
           /home/runner/tizen-studio/package-manager/package-manager-cli.bin install \
-            NativeToolchain-Gcc-9.2 IOT-Headed-6.0-NativeAppDevelopment 2>&1 | tail -n 30
+            NativeToolchain-Gcc-9.2 IOT-Headed-6.0-NativeAppDevelopment \
+            IOT-Headed-6.0-NativeAppDevelopment-CLI 2>&1 | tail -n 30
 
       - name: Install flutter-tizen 3.50.1
         run: |
@@ -53,7 +54,19 @@ jobs:
           cd /tmp/certs
           tizen certificate -a lutay -p lutaystreams2026 -n LutayStreams -o LutayStreams \
             -c US -s CA -ct Toronto -e lutay@example.com -f author 2>&1 | tail -n 20
-          ls -la /tmp/certs
+          DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/sdk-public/tizen-distributor-signer-new.p12
+          DIST_CA=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/sdk-public/tizen-distributor-ca-new.cer
+          DIST_PW=""
+          for pw in tizen tizen123 tizenpartner 123456 ""; do
+            if openssl pkcs12 -in "$DIST" -passin "pass:$pw" -nokeys -noout 2>/dev/null; then
+              DIST_PW="$pw"; break
+            fi
+          done
+          echo "DIST_PW_FOUND=$DIST_PW"
+          tizen security-profiles add -n lutay \
+            -a /home/runner/tizen-studio-data/keystore/author/author.p12 -p lutaystreams2026 \
+            -d "$DIST" -dp "$DIST_PW" -dc "$DIST_CA" -A -f 2>&1 | tail -n 30
+          tizen security-profiles list
 
       - name: Build TPK
         run: |
