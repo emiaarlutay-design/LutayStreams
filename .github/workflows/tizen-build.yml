@@ -45,7 +45,7 @@ jobs:
       - name: Generate Tizen runner
         run: |
           export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
-          flutter-tizen create --platforms=tizen . 2>&1 | tail -n 15
+          flutter-tizen create --platforms=tizen --tizen-language cpp . 2>&1 | tail -n 15
           rm -f test/widget_test.dart
 
       - name: Create signing profile
@@ -84,31 +84,6 @@ jobs:
           CS
           dotnet run 2>&1 | tail -n 5
           tizen cli-config "profiles.path=/home/runner/tizen-studio-data/profile/profiles.xml"
-          # Replace any .pwd keyring references with inline CipherUtil-encrypted
-          # passwords so the .NET TPK packager can decrypt them headlessly.
-          cat > /tmp/certs/EncodePw.java <<'JAVA'
-          import org.tizen.common.util.CipherUtil;
-          public class EncodePw {
-            public static void main(String[] a) throws Exception {
-              System.out.println(CipherUtil.getEncryptedString(a[0]));
-              System.out.println(CipherUtil.getEncryptedString(a[1]));
-            }
-          }
-          JAVA
-          SDK=/home/runner/tizen-studio
-          "$SDK/jdk/bin/javac" -cp "$SDK/tools/ide/lib-ncli/*" -d /tmp/certs /tmp/certs/EncodePw.java
-          mapfile -t ENCS < <("$SDK/jdk/bin/java" -cp "/tmp/certs:$SDK/tools/ide/lib-ncli/*" EncodePw "$AUTHOR_PW" "$DIST_PW")
-          AUTH_ENC="${ENCS[0]}" DIST_ENC="${ENCS[1]}" python3 - <<'PY'
-          import os, xml.etree.ElementTree as ET
-          p = '/home/runner/tizen-studio-data/profile/profiles.xml'
-          t = ET.parse(p)
-          for item in t.getroot().iter('profileitem'):
-            if item.get('distributor') == '0':
-              item.set('password', os.environ['AUTH_ENC'])
-            elif item.get('distributor') == '1':
-              item.set('password', os.environ['DIST_ENC'])
-          t.write(p, encoding='utf-8', xml_declaration=True)
-          PY
 
       - name: Build TPK
         run: |
