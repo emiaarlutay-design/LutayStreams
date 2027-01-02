@@ -69,6 +69,10 @@ jobs:
             -dc /home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-ca.cer \
             -A -f
           tizen security-profiles list
+          echo "=== profiles.xml ==="
+          cat /home/runner/tizen-studio-data/profile/profiles.xml
+          echo "=== packaging targets ==="
+          sed -n '600,630p' /home/runner/.nuget/packages/tizen.net.sdk/1.1.7/build/Tizen.NET.Sdk.Packaging.targets
 
       - name: Build TPK
         run: |
