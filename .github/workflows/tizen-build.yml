@@ -51,8 +51,9 @@ jobs:
           mkdir -p /tmp/certs
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/certs/author.key \
             -out /tmp/certs/author.crt -days 3650 -subj "/C=US/ST=CA/L=Toronto/O=LutayStreams/CN=LutayStreams"
-          openssl pkcs12 -export -out /tmp/certs/author.p12 \
+          openssl pkcs12 -legacy -export -out /tmp/certs/author.p12 \
             -inkey /tmp/certs/author.key -in /tmp/certs/author.crt \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
             -name UserCertificate -passout pass:lutaystreams2026
           DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12
           DIST_PW='tizenpkcs12passfordsigner'
