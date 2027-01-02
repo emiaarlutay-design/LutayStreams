@@ -56,7 +56,7 @@ jobs:
           AUTHOR_PW=lutaystreams2026
           KEYTOOL="$(find /usr/lib/jvm /home/runner/tizen-studio -type f -name keytool 2>/dev/null | head -1)"
           echo "KEYTOOL=$KEYTOOL"
-          "$KEYTOOL" -J-Dkeystore.pkcs12.legacy -genkeypair -alias UserCertificate \
+          "$KEYTOOL" -genkeypair -alias UserCertificate \
             -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$AUTHOR" \
             -storepass "$AUTHOR_PW" -keypass "$AUTHOR_PW" -validity 3650 \
             -dname "CN=LutayStreams, O=LutayStreams, L=Toronto, ST=CA, C=US"
@@ -69,18 +69,6 @@ jobs:
             -dc /home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-ca.cer \
             -A -f
           tizen security-profiles list
-          # The CLI stores encrypted password blobs in profiles.xml; the .NET
-          # TPK packager expects plain passwords in profileitem attributes.
-          cat > /home/runner/tizen-studio-data/profile/profiles.xml <<EOF
-          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-          <profiles active="lutay" version="3.1">
-            <profile name="lutay">
-              <profileitem ca="" distributor="0" key="$AUTHOR" password="$AUTHOR_PW" rootca=""/>
-              <profileitem ca="/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-ca.cer" distributor="1" key="$DIST" password="$DIST_PW" rootca=""/>
-              <profileitem ca="" distributor="2" key="" password="" rootca=""/>
-            </profile>
-          </profiles>
-          EOF
           tizen cli-config "profiles.path=/home/runner/tizen-studio-data/profile/profiles.xml"
 
       - name: Build TPK
