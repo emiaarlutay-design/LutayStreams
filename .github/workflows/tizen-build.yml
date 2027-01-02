@@ -13,72 +13,61 @@ jobs:
       - name: Install system deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq curl file git make unzip xz-utils zip openjdk-17-jre-headless
+          sudo apt-get install -y -qq software-properties-common curl file git make unzip xz-utils zip \
+            openjdk-17-jre-headless gettext libkf5itemmodels5 libkf5kiowidgets5 libkchart2 || true
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3.8 libpython3.8
 
-      - name: Install Tizen SDK 10 CLI
+      - name: Install Tizen SDK 10 CLI and packages
         run: |
           curl -fL --retry 3 -o /tmp/tizen-sdk.bin \
             https://download.tizen.org/sdk/Installer/tizen-sdk_10.0/web-cli_Tizen_SDK_10.0_ubuntu-64.bin
           chmod +x /tmp/tizen-sdk.bin
-          /tmp/tizen-sdk.bin --accept-license --no-java-check /home/runner/tizen-studio 2>&1 | tail -n 20
+          /tmp/tizen-sdk.bin --accept-license --no-java-check /home/runner/tizen-studio 2>&1 | tail -n 5
           echo "/home/runner/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
           /home/runner/tizen-studio/package-manager/package-manager-cli.bin install \
-            NativeToolchain-Gcc-9.2 IOT-Headed-6.0-NativeAppDevelopment \
-            IOT-Headed-6.0-NativeAppDevelopment-CLI 2>&1 | tail -n 30
-
-      - name: Probe Tizen package manager
-        run: |
-          PM=/home/runner/tizen-studio/package-manager/package-manager-cli.bin
-          $PM -h 2>&1 | head -n 60 || true
-          $PM list 2>&1 | head -n 60 || true
-          find /home/runner/tizen-studio-data -maxdepth 5 -type f 2>/dev/null | head -n 40 || true
+            --accept-license --no-java-check \
+            "NativeToolchain-Gcc-9.2,IOT-Headed-6.0-NativeAppDevelopment,IOT-Headed-6.0-NativeAppDevelopment-CLI" 2>&1 | tail -n 20
+          ls /home/runner/tizen-studio/platforms/tizen-6.0/iot-headed/rootstraps/
 
       - name: Install flutter-tizen 3.50.1
         run: |
           git clone -b 3.50.1-tizen.1.0.2 --depth 1 https://github.com/flutter-tizen/flutter-tizen.git /tmp/flutter-tizen
           echo "/tmp/flutter-tizen/bin" >> "$GITHUB_PATH"
           export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
-          flutter-tizen precache --tizen 2>&1 | tail -n 20
+          flutter-tizen precache --tizen 2>&1 | tail -n 5
           flutter-tizen doctor -v 2>&1 | grep -A6 "Tizen toolchain" || true
 
       - name: Generate Tizen runner
         run: |
           export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
-          flutter-tizen create --platforms=tizen . 2>&1 | tail -n 20
+          flutter-tizen create --platforms=tizen . 2>&1 | tail -n 15
           rm -f test/widget_test.dart
 
-      - name: Probe certificate commands
+      - name: Create signing profile
         run: |
-          export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
-          tizen certificate -h 2>&1 | head -n 90
-          tizen security-profiles add -h 2>&1 | head -n 60
-          find /home/runner/tizen-studio -iname "*.p12" -o -iname "*distributor*" | head -n 30
-
-      - name: Create certificate profile
-        run: |
-          export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
+          export PATH="/home/runner/tizen-studio/tools/ide/bin:$PATH"
           mkdir -p /tmp/certs
-          cd /tmp/certs
-          tizen certificate -a lutay -p lutaystreams2026 -n LutayStreams -o LutayStreams \
-            -c US -s CA -ct Toronto -e lutay@example.com -f author 2>&1 | tail -n 20
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/certs/author.key \
+            -out /tmp/certs/author.crt -days 3650 -subj "/C=US/ST=CA/L=Toronto/O=LutayStreams/CN=LutayStreams"
+          openssl pkcs12 -export -out /tmp/certs/author.p12 \
+            -inkey /tmp/certs/author.key -in /tmp/certs/author.crt \
+            -name UserCertificate -passout pass:lutaystreams2026
           DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/sdk-public/tizen-distributor-signer-new.p12
-          DIST_CA=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/sdk-public/tizen-distributor-ca-new.cer
-          DIST_PW=""
-          for pw in tizen tizen123 tizenpartner 123456 ""; do
-            if openssl pkcs12 -in "$DIST" -passin "pass:$pw" -nokeys -noout 2>/dev/null; then
-              DIST_PW="$pw"; break
-            fi
-          done
-          echo "DIST_PW_FOUND=$DIST_PW"
+          DIST_PW='tizenpkcs12passWord!'
+          openssl pkcs12 -in "$DIST" -passin "pass:$DIST_PW" -nokeys -noout
           tizen security-profiles add -n lutay \
-            -a /home/runner/tizen-studio-data/keystore/author/author.p12 -p lutaystreams2026 \
-            -d "$DIST" -dp "$DIST_PW" -dc "$DIST_CA" -A -f 2>&1 | tail -n 30
+            -a /tmp/certs/author.p12 -p lutaystreams2026 \
+            -d "$DIST" -dp "$DIST_PW" \
+            -dc /home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/sdk-public/tizen-distributor-ca-new.cer \
+            -A -f
           tizen security-profiles list
 
       - name: Build TPK
         run: |
           export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
-          flutter-tizen build tpk --device-profile tv 2>&1 | tail -n 60
+          flutter-tizen build tpk --device-profile tv --security-profile lutay 2>&1 | tail -n 60
           ls -lh build/tizen/tpk/ || true
 
       - name: Upload TPK
@@ -86,4 +75,4 @@ jobs:
         with:
           name: LutayStreams-tizen-tpk
           path: build/tizen/tpk/*.tpk
-          if-no-files-found: warn
+          if-no-files-found: error
