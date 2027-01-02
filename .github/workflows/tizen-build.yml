@@ -54,18 +54,12 @@ jobs:
           mkdir -p /tmp/certs
           AUTHOR=/tmp/certs/author.p12
           AUTHOR_PW=lutaystreams2026
-          export JAVA_HOME="$(find /home/runner/tizen-studio /home/runner/.package-manager -maxdepth 4 -type f -name java -path '*/bin/*' | head -1 | sed 's|/bin/java$||')"
-          export PATH="$JAVA_HOME/bin:$PATH"
-          echo "JAVA_HOME=$JAVA_HOME"
-          tizen certificate -a lutay -p "$AUTHOR_PW" -n LutayStreams -o LutayStreams \
-            -c US -s CA -ct Toronto -e lutay@example.com -f author -- /tmp/certs 2>&1 | tail -n 20
-          find /tmp/certs /home/runner/tizen-studio-data/keystore -name "*.p12" 2>/dev/null
-          if [ ! -f "$AUTHOR" ]; then
-            keytool -J-Dkeystore.pkcs12.legacy -genkeypair -alias UserCertificate \
-              -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$AUTHOR" \
-              -storepass "$AUTHOR_PW" -keypass "$AUTHOR_PW" -validity 3650 \
-              -dname "CN=LutayStreams, O=LutayStreams, L=Toronto, ST=CA, C=US"
-          fi
+          KEYTOOL="$(find /usr/lib/jvm /home/runner/tizen-studio -type f -name keytool 2>/dev/null | head -1)"
+          echo "KEYTOOL=$KEYTOOL"
+          "$KEYTOOL" -J-Dkeystore.pkcs12.legacy -genkeypair -alias UserCertificate \
+            -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$AUTHOR" \
+            -storepass "$AUTHOR_PW" -keypass "$AUTHOR_PW" -validity 3650 \
+            -dname "CN=LutayStreams, O=LutayStreams, L=Toronto, ST=CA, C=US"
           DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12
           DIST_PW='tizenpkcs12passfordsigner'
           openssl pkcs12 -legacy -in "$DIST" -passin "pass:$DIST_PW" -nokeys -noout
