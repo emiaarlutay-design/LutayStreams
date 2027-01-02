@@ -45,6 +45,7 @@ jobs:
       - name: Generate Tizen runner
         run: |
           export PATH="/tmp/flutter-tizen/bin:/home/runner/tizen-studio/tools/ide/bin:$PATH"
+          rm -rf tizen
           flutter-tizen create --platforms=tizen --tizen-language cpp . 2>&1 | tail -n 15
           rm -f test/widget_test.dart
 
