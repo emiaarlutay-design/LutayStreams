@@ -33,10 +33,11 @@ jobs:
           export PATH="/home/runner/tizen-studio/tools/ide/bin:$PATH"
           mkdir -p /tmp/certs && cd /tmp/certs
           tizen certificate -a lutay -p lutaystreams2026 -n LutayStreams -o LutayStreams \
-            -c US -s CA -ct Toronto -e lutay@example.com -f author -- /tmp/certs 2>&1 | tail -n 15
+            -c US -s CA -ct Toronto -e lutay@example.com -f author -- /tmp/certs 2>&1
+          echo "CERT_EXIT=$?"
           find /tmp/certs /home/runner/tizen-studio-data /home/runner -maxdepth 6 -name "*.p12" 2>/dev/null | head -n 40
           for f in /home/runner/tizen-studio/tools/tizen-core/certificates/author/default_author_signer.p12 /home/runner/tizen-studio/tools/tizen-core/certificates/distributor/tizen_public_signer.p12; do
-            for pw in tizen tizen123 ""; do
+            for pw in 'tizenpkcs12passWord!' tizen tizen123 ''; do
               if openssl pkcs12 -in "$f" -passin "pass:$pw" -nokeys -noout 2>/dev/null; then echo "PASSWORD $f = [$pw]"; break; fi
             done
           done
