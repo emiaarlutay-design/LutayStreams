@@ -56,7 +56,7 @@ jobs:
           AUTHOR_PW=lutaystreams2026
           KEYTOOL="$(find /usr/lib/jvm /home/runner/tizen-studio -type f -name keytool 2>/dev/null | head -1)"
           echo "KEYTOOL=$KEYTOOL"
-          "$KEYTOOL" -genkeypair -alias UserCertificate \
+          "$KEYTOOL" -J-Dkeystore.pkcs12.legacy -genkeypair -alias UserCertificate \
             -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$AUTHOR" \
             -storepass "$AUTHOR_PW" -keypass "$AUTHOR_PW" -validity 3650 \
             -dname "CN=LutayStreams, O=LutayStreams, L=Toronto, ST=CA, C=US"
@@ -69,6 +69,20 @@ jobs:
             -dc /home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-ca.cer \
             -A -f
           tizen security-profiles list
+          mkdir -p /tmp/dncheck && cd /tmp/dncheck
+          dotnet new console --force 2>&1 | tail -n 3
+          cat > Program.cs <<'CS'
+          using System.Security.Cryptography.X509Certificates;
+          class P {
+            static void Main() {
+              try {
+                var c = new X509Certificate2("/tmp/certs/author.p12", "lutaystreams2026");
+                System.Console.WriteLine("DOTNET_P12_OK " + c.Subject);
+              } catch (System.Exception e) { System.Console.WriteLine("DOTNET_P12_FAIL " + e.Message); }
+            }
+          }
+          CS
+          dotnet run 2>&1 | tail -n 5
           tizen cli-config "profiles.path=/home/runner/tizen-studio-data/profile/profiles.xml"
 
       - name: Build TPK
