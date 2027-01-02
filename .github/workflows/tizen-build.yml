@@ -48,6 +48,7 @@ jobs:
           rm -rf tizen
           flutter-tizen create --platforms=tizen . 2>&1 | tail -n 15
           rm -f test/widget_test.dart
+          sed -i 's|<label>lutaystreams</label>|<label>LutayStreams</label>|' tizen/tizen-manifest.xml
 
       - name: Create signing profile
         run: |
