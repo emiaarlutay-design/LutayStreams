@@ -26,6 +26,13 @@ jobs:
             NativeToolchain-Gcc-9.2 IOT-Headed-6.0-NativeAppDevelopment \
             IOT-Headed-6.0-NativeAppDevelopment-CLI 2>&1 | tail -n 30
 
+      - name: Probe Tizen package manager
+        run: |
+          PM=/home/runner/tizen-studio/package-manager/package-manager-cli.bin
+          $PM -h 2>&1 | head -n 60 || true
+          $PM list 2>&1 | head -n 60 || true
+          find /home/runner/tizen-studio-data -maxdepth 5 -type f 2>/dev/null | head -n 40 || true
+
       - name: Install flutter-tizen 3.50.1
         run: |
           git clone -b 3.50.1-tizen.1.0.2 --depth 1 https://github.com/flutter-tizen/flutter-tizen.git /tmp/flutter-tizen
