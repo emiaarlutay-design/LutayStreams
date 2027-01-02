@@ -56,7 +56,7 @@ jobs:
             -name UserCertificate -passout pass:lutaystreams2026
           DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12
           DIST_PW='tizenpkcs12passfordsigner'
-          openssl pkcs12 -in "$DIST" -passin "pass:$DIST_PW" -nokeys -noout
+          openssl pkcs12 -legacy -in "$DIST" -passin "pass:$DIST_PW" -nokeys -noout
           tizen security-profiles add -n lutay \
             -a /tmp/certs/author.p12 -p lutaystreams2026 \
             -d "$DIST" -dp "$DIST_PW" \
