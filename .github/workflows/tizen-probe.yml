@@ -1,0 +1,31 @@
+name: Probe Tizen SDK
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: System deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq curl file make unzip xz-utils zip openjdk-17-jre-headless
+      - name: Install SDK
+        run: |
+          curl -fL --retry 3 -o /tmp/tizen-sdk.bin https://download.tizen.org/sdk/Installer/tizen-sdk_10.0/web-cli_Tizen_SDK_10.0_ubuntu-64.bin
+          chmod +x /tmp/tizen-sdk.bin
+          /tmp/tizen-sdk.bin --accept-license --no-java-check /home/runner/tizen-studio 2>&1 | tail -n 5
+          echo "/home/runner/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
+      - name: Probe packages
+        run: |
+          PM=/home/runner/tizen-studio/package-manager/package-manager-cli.bin
+          $PM show-info 2>&1 | tail -n 20
+          $PM show-pkgs 2>&1 | grep -i -E "NativeToolchain|IOT-Headed|rootstrap" | head -n 30
+          $PM install --accept-license --no-java-check "NativeToolchain-Gcc-9.2,IOT-Headed-6.0-NativeAppDevelopment,IOT-Headed-6.0-NativeAppDevelopment-CLI" 2>&1 | tail -n 40
+          $PM show-info 2>&1 | tail -n 20
+          find /home/runner/tizen-studio -name "*iot-headed-6.0-device.core*" | head -n 10
+      - name: Probe certificates
+        run: |
+          export PATH="/home/runner/tizen-studio/tools/ide/bin:$PATH"
+          mkdir -p /tmp/certs && cd /tmp/certs
+          tizen certificate -a lutay -p lutaystreams2026 -n LutayStreams -o LutayStreams \
+            -c US -s CA -ct Toronto -e lutay@example.com -f author -- /tmp/certs 2>&1 | tail -n 15
+          find /tmp/certs /home/runner/tizen-studio-data -name "*.p12" -o -name "*.cer" | head -n 30
