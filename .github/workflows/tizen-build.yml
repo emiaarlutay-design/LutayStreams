@@ -89,7 +89,7 @@ jobs:
           cat > /tmp/certs/EncodePw.java <<'JAVA'
           import org.tizen.common.util.CipherUtil;
           public class EncodePw {
-            public static void main(String[] a) {
+            public static void main(String[] a) throws Exception {
               System.out.println(CipherUtil.getEncryptedString(a[0]));
               System.out.println(CipherUtil.getEncryptedString(a[1]));
             }
