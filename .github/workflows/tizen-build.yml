@@ -52,25 +52,19 @@ jobs:
         run: |
           export PATH="/home/runner/tizen-studio/tools/ide/bin:$PATH"
           mkdir -p /tmp/certs
-          SDK_AUTHOR=/home/runner/tizen-studio/tools/tizen-core/certificates/author/default_author_signer.p12
-          AUTHOR_PW=""
-          for pw in 'tizenpkcs12passfordsigner' 'tizenpkcs12passWord!' 'tizen' 'tizen123' 'tizenstudio'; do
-            if openssl pkcs12 -legacy -in "$SDK_AUTHOR" -passin "pass:$pw" -nokeys -noout 2>/dev/null; then
-              AUTHOR_PW="$pw"; break
-            fi
-          done
-          echo "SDK_AUTHOR_PW_FOUND=[$AUTHOR_PW]"
-          if [ -n "$AUTHOR_PW" ]; then
-            AUTHOR="$SDK_AUTHOR"
-          else
-            AUTHOR=/tmp/certs/author.p12
-            AUTHOR_PW=lutaystreams2026
-            openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/certs/author.key \
-              -out /tmp/certs/author.crt -days 3650 -subj "/C=US/ST=CA/L=Toronto/O=LutayStreams/CN=LutayStreams"
-            openssl pkcs12 -legacy -export -out "$AUTHOR" \
-              -inkey /tmp/certs/author.key -in /tmp/certs/author.crt \
-              -keypbe RC2-40-CBC -certpbe RC2-40-CBC -macalg sha1 \
-              -name UserCertificate -passout pass:$AUTHOR_PW
+          AUTHOR=/tmp/certs/author.p12
+          AUTHOR_PW=lutaystreams2026
+          export JAVA_HOME="$(find /home/runner/tizen-studio /home/runner/.package-manager -maxdepth 4 -type f -name java -path '*/bin/*' | head -1 | sed 's|/bin/java$||')"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME"
+          tizen certificate -a lutay -p "$AUTHOR_PW" -n LutayStreams -o LutayStreams \
+            -c US -s CA -ct Toronto -e lutay@example.com -f author -- /tmp/certs 2>&1 | tail -n 20
+          find /tmp/certs /home/runner/tizen-studio-data/keystore -name "*.p12" 2>/dev/null
+          if [ ! -f "$AUTHOR" ]; then
+            keytool -J-Dkeystore.pkcs12.legacy -genkeypair -alias UserCertificate \
+              -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$AUTHOR" \
+              -storepass "$AUTHOR_PW" -keypass "$AUTHOR_PW" -validity 3650 \
+              -dname "CN=LutayStreams, O=LutayStreams, L=Toronto, ST=CA, C=US"
           fi
           DIST=/home/runner/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12
           DIST_PW='tizenpkcs12passfordsigner'
